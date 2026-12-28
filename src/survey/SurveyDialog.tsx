@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { errorMessage } from '../repositories/api';
 import { Modal, SidePanel } from '../ui/components';
 import { SurveyRenderer } from './SurveyRenderer';
@@ -34,11 +34,13 @@ export function SurveyDialog({
 }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [saving, setSaving] = useState(false);
+  const saving = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const Frame = presentation === 'panel' ? SidePanel : Modal;
   return (
     <Frame title={title} onClose={onClose}>
+      <div ref={bodyRef}>
       {onCustomize ? (
         <div className="d-flex justify-content-end mb-2">
           <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onCustomize}>
@@ -46,30 +48,40 @@ export function SurveyDialog({
           </button>
         </div>
       ) : null}
-      {error ? <div className="alert alert-danger">{error}</div> : null}
-      {notice ? <div className="alert alert-success">{notice}</div> : null}
+      {error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
+      {notice ? <div className="alert alert-success" role="status">{notice}</div> : null}
       <SurveyRenderer
         id={id}
         schema={schema}
         data={data}
         prefill={prefill}
-        readOnly={readOnly || saving}
+        readOnly={readOnly}
+        hideTitle
         completeText={completeText}
-        showNavigation={!readOnly}
         configure={configure}
         onSave={(value) => {
-          if (!onSave || saving) return;
-          setSaving(true);
+          if (!onSave || saving.current) return;
+          saving.current = true;
           setError('');
           onSave(value)
             .then((message) => {
-              if (message) setNotice(message);
-              else onClose();
+              if (!message) {
+                onClose();
+                return;
+              }
+              setNotice(message);
+              bodyRef.current?.closest('.modal-body, .side-panel-body')?.scrollTo({ top: 0 });
             })
-            .catch((err) => setError(errorMessage(err)))
-            .finally(() => setSaving(false));
+            .catch((err) => {
+              setError(errorMessage(err));
+              bodyRef.current?.closest('.modal-body, .side-panel-body')?.scrollTo({ top: 0 });
+            })
+            .finally(() => {
+              saving.current = false;
+            });
         }}
       />
+      </div>
     </Frame>
   );
 }

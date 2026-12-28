@@ -65,7 +65,7 @@ export function AppShell({ user, onLogout, children }: { user: AuthUser | null; 
           </div>
         </div>
       </nav>
-      <main className="container-xl py-3">
+      <main className="container-xl pt-3 app-main">
         {children}
         <footer className="text-secondary small text-end mt-3">Acme Research demo · Changes are saved in the local database</footer>
       </main>

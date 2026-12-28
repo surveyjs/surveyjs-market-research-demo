@@ -99,6 +99,10 @@ export const FORM_DEFINITIONS: FormDefinition[] = [
       ...base,
       title: 'Participant',
       completeText: 'Save participant',
+      showProgressBar: true,
+      progressBarLocation: 'top',
+      progressBarType: 'pages',
+      progressBarShowPageNumbers: true,
       pages: [
         {
           name: 'personal',

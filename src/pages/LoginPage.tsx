@@ -16,7 +16,7 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session, remember: b
           title="Sign in"
           description="Choose a demo account to open the research workspace."
         />
-        <section className="card app-card">
+        <section className="card app-card login-card">
           <div className="card-body">
             <SurveyRenderer
               id="login-form"

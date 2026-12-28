@@ -9,11 +9,13 @@ import { Modal } from '../../ui/components';
 export function SendScreenerDialog({
   participantId = '',
   screenerId = '',
+  projectId = '',
   onClose,
   onComplete,
 }: {
   participantId?: string;
   screenerId?: string;
+  projectId?: string;
   onClose: () => void;
   onComplete: (message: string) => void;
 }) {
@@ -22,19 +24,21 @@ export function SendScreenerDialog({
   const [participant, setParticipant] = useState(participantId);
   const [screener, setScreener] = useState(screenerId);
   const [form, setForm] = useState<ScreenerRecord | null>(null);
+  const [result, setResult] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([researchRepository.participantChoices(), researchRepository.screeners()])
       .then(([people, forms]) => {
         setChoices(people);
-        setScreeners(forms.filter((item) => item.status !== 'Archived'));
+        setScreeners(
+          forms.filter((item) => item.status !== 'Archived' && (!projectId || item.projectId === projectId)),
+        );
       })
       .catch((err) => setError(errorMessage(err)))
       .finally(() => setLoading(false));
-  }, []);
+  }, [projectId]);
 
   const openForm = async (nextParticipant: string, nextScreener: string) => {
     if (!nextParticipant || !nextScreener) {
@@ -48,6 +52,7 @@ export function SendScreenerDialog({
         setError('This screener is archived.');
         return;
       }
+      setResult('');
       setForm(loaded);
     } catch (err) {
       setError(errorMessage(err));
@@ -59,9 +64,13 @@ export function SendScreenerDialog({
   return (
     <Modal title="Send screener" onClose={onClose} size="lg">
       {error ? <div className="alert alert-danger">{error}</div> : null}
-      {notice ? <div className="alert alert-success">{notice}</div> : null}
+      {result ? <div className="alert alert-success" role="status">{result}</div> : null}
       {loading ? (
         <div className="text-secondary">Loading</div>
+      ) : result ? (
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          Close
+        </button>
       ) : !form ? (
         <form
           onSubmit={(event) => {
@@ -96,26 +105,40 @@ export function SendScreenerDialog({
               ))}
             </select>
           </div>
+          {screeners.length === 0 ? <p className="text-secondary">No active screeners are linked to this project.</p> : null}
           <button type="submit" className="btn btn-primary">
             Open screener
           </button>
         </form>
       ) : (
-        <SurveyRenderer
-          id={`send-${form.id}`}
-          schema={form.schema ?? {}}
-          data={{ participantCode: code }}
-          onSave={(data) => {
-            researchRepository
-              .submitScreener(participant, form.id, data)
-              .then((saved) => {
-                const message = `${saved.qualificationStatus}. ${saved.reason}`;
-                setNotice(message);
-                onComplete(message);
-              })
-              .catch((err) => setError(errorMessage(err)));
-          }}
-        />
+        <>
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm mb-3"
+            onClick={() => {
+              setForm(null);
+              setError('');
+            }}
+          >
+            Back
+          </button>
+          <SurveyRenderer
+            id={`send-${form.id}`}
+            schema={form.schema ?? {}}
+            data={{ participantCode: code }}
+            hideTitle
+            onSave={(data) => {
+              researchRepository
+                .submitScreener(participant, form.id, data)
+                .then((saved) => {
+                  const message = `${saved.qualificationStatus}. ${saved.reason}`;
+                  setResult(message);
+                  onComplete(message);
+                })
+                .catch((err) => setError(errorMessage(err)));
+            }}
+          />
+        </>
       )}
     </Modal>
   );

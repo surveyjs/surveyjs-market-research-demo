@@ -1,6 +1,49 @@
+/* Zephyr sets --bs-secondary to white, so Bootstrap's .text-secondary disappears on a light page. */
+:root,
+[data-bs-theme='light'] {
+  --bs-secondary-rgb: 73, 80, 87;
+}
+
+[data-bs-theme='dark'] {
+  --bs-secondary-rgb: 222, 226, 230;
+}
+
+/* Zephyr draws outline-secondary buttons for a light page. */
+[data-bs-theme='dark'] .btn-outline-secondary {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-bg);
+  --bs-btn-hover-bg: var(--bs-body-color);
+  --bs-btn-hover-border-color: var(--bs-body-color);
+  --bs-btn-active-color: var(--bs-body-bg);
+  --bs-btn-active-bg: var(--bs-body-color);
+  --bs-btn-active-border-color: var(--bs-body-color);
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
 body {
   min-height: 100vh;
   background: var(--bs-body-bg);
+}
+
+.app-main {
+  padding-bottom: 7.5rem;
+}
+
+.navbar .nav-link.active {
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--bs-primary);
+}
+
+.login-card .card-body {
+  padding-block: 0.5rem;
+}
+
+.login-card .sd-body {
+  padding-block: 0;
 }
 
 .btn {
@@ -15,6 +58,13 @@ body {
 
 .navbar {
   --bs-navbar-padding-y: 0.5rem;
+}
+
+/* The Filter dialog is rendered inside the survey, so the sticky navbar would otherwise cover its header. */
+.card:has(.sv-popup--modal-popup),
+.modal:has(.sv-popup--modal-popup),
+.side-panel:has(.sv-popup--modal-popup) {
+  z-index: 1040;
 }
 
 .card {
@@ -114,7 +164,7 @@ body {
 }
 
 .creator-host {
-  height: calc(100vh - 7.5rem);
+  height: calc(100vh - 12rem);
   min-height: 24rem;
 }
 
@@ -156,7 +206,7 @@ body {
   position: fixed;
   right: 1rem;
   bottom: 1rem;
-  z-index: 2000;
+  z-index: 1030;
   display: flex;
   gap: 0.25rem;
   margin: 0;
@@ -184,7 +234,74 @@ body {
 
 [data-survey-component] {
   position: relative;
-  isolation: isolate;
+}
+
+/* Popups render on the page body, outside the survey root that carries the theme variables. */
+.sv-popup,
+.sv-dropdown-popup {
+  --sjs2-color-utility-sheet: var(--bs-body-bg);
+  --sjs2-color-utility-overlay: rgba(var(--bs-body-color-rgb), 0.45);
+  --sjs2-color-bg-basic-primary: var(--bs-body-bg);
+  --sjs2-color-bg-basic-secondary: var(--bs-tertiary-bg);
+  --sjs2-color-fg-basic-primary: var(--bs-body-color);
+  --sjs2-color-fg-basic-secondary: var(--bs-secondary-color);
+  --sjs2-color-border-basic-secondary: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.sv-popup--confirm .sv-popup__container {
+  height: auto;
+  overflow: visible;
+  min-width: min(28rem, calc(100vw - 2rem));
+}
+
+.sv-popup--confirm .sv-popup__body-content,
+.sv-popup--confirm .sv-popup__scrolling-content,
+.sv-popup--confirm .sv-popup__content {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.sv-popup--confirm .sv-popup__body-content {
+  padding: 1.25rem 1.25rem 0.5rem;
+}
+
+.sv-popup--confirm .sv-popup__body-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+
+.sv-popup--confirm .sv-popup__button {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--bs-border-radius);
+  font-weight: 500;
+}
+
+.sv-popup--confirm .sv-popup__button--cancel {
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+}
+
+.sv-popup--confirm .sv-popup__button--apply {
+  color: var(--bs-danger);
+  background: rgba(var(--bs-danger-rgb), 0.12);
+  border: 1px solid var(--bs-danger);
+}
+
+/* The theme adapter hides the SurveyJS check icon. Read-only items also lose the filled box, so the answer disappears. */
+.sd-item--readonly.sd-item--checked .sd-item__decorator {
+  background-color: var(--bs-primary);
+  border-color: var(--bs-primary);
+}
+
+.sd-item--readonly .sd-selectbase__label,
+.sd-item--readonly .sd-item__control-label {
+  color: var(--bs-body-color);
 }
 
 :root[data-survey-outlines='true'] [data-survey-component] {
@@ -231,8 +348,27 @@ body {
   overflow-x: auto;
 }
 
+.record-grid__empty {
+  padding: 0.75rem 0 0.25rem;
+}
+
+.record-grid .sd-table__cell--header.sd-table__cell--action {
+  border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+@media (max-width: 767.98px) {
+  .record-grid .sd-table__cell {
+    min-width: 7rem;
+  }
+}
+
 .record-grid .record-grid__link-cell {
   text-align: start;
+}
+
+.record-grid td[title='Email'],
+.record-grid td[title='Email'] .sd-view {
+  white-space: nowrap;
 }
 
 .record-grid .record-grid__link-cell a {

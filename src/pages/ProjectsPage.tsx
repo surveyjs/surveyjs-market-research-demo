@@ -51,19 +51,19 @@ export function ProjectsPage({
   const designing = canDesign(user.role);
   const columns = useMemo<RecordColumn[]>(
     () => [
-      { name: 'name', title: 'Project', minWidth: '12rem' },
-      { name: 'client', title: 'Client', choices: recordChoices((data ?? []).map((project) => project.client)), minWidth: '8rem' },
-      { name: 'status', title: 'Status', choices: STATUSES, minWidth: '8rem' },
-      { name: 'objective', title: 'Objective', minWidth: '12rem' },
+      { name: 'name', title: 'Project', minWidth: '10rem' },
+      { name: 'client', title: 'Client', choices: recordChoices((data ?? []).map((project) => project.client)), minWidth: '7rem' },
+      { name: 'status', title: 'Status', choices: STATUSES, minWidth: '7rem' },
+      { name: 'objective', title: 'Objective', minWidth: '10rem' },
       {
         name: 'start',
         title: 'Dates',
         inputType: 'date',
-        minWidth: '10rem',
+        minWidth: '9rem',
         format: (value, cells) => `${formatDate(String(value ?? ''))} – ${cells.end ? formatDate(String(cells.end)) : 'Open'}`,
       },
       { name: 'end', title: 'End date', inputType: 'date', hidden: true },
-      { name: 'audience', title: 'Target audience', minWidth: '10rem' },
+      { name: 'audience', title: 'Target audience', minWidth: '8rem' },
       {
         name: 'recruited',
         title: 'Recruited / required',

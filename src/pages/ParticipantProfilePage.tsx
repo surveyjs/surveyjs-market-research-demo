@@ -13,21 +13,29 @@ import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { ScreeningRecord } from '../types/research';
 import { canDesign, canWrite } from '../ui/access';
-import { PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { PageHeader, PageState, StatusBadge, Tabs, useAsync, useDocumentTitle, useTabParam } from '../ui/components';
 
 const PARTICIPATION_COLUMNS: RecordColumn[] = [
-  { name: 'study', title: 'Study', minWidth: '10rem' },
+  { name: 'project', title: 'Project', minWidth: '10rem' },
+  { name: 'study', title: 'Study', minWidth: '9rem' },
   { name: 'date', title: 'Date', inputType: 'date', minWidth: '7rem' },
   { name: 'method', title: 'Method', choices: PARTICIPATION_METHODS, minWidth: '8rem' },
   { name: 'incentive', title: 'Incentive', minWidth: '10rem' },
   { name: 'status', title: 'Status', choices: PARTICIPATION_STATUSES, minWidth: '8rem' },
 ];
-const PARTICIPATION_SEARCH = ['study', 'incentive'];
+const PARTICIPATION_SEARCH = ['project', 'study', 'incentive'];
 const PARTICIPATION_FILTERS: FilterFieldConfig[] = [
   { name: 'status' },
   { name: 'method' },
   { name: 'date', showInQuickFilters: false },
 ];
+
+const PROFILE_TABS = [
+  ['details', 'Overview'],
+  ['participation', 'Projects'],
+  ['screening', 'Screeners'],
+  ['notes', 'Activity'],
+] as const;
 
 const SCREENING_COLUMNS: RecordColumn[] = [
   { name: 'screener', title: 'Screener', minWidth: '10rem' },
@@ -63,7 +71,7 @@ export function ParticipantProfilePage({
   const [screener, setScreener] = useState(false);
   const [note, setNote] = useState(false);
   const [view, setView] = useState<ScreeningRecord | null>(null);
-  const [tab, setTab] = useState<'details' | 'participation' | 'screening' | 'notes'>('details');
+  const [tab, setTab] = useTabParam(PROFILE_TABS);
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
   const person = data?.participant;
@@ -115,7 +123,7 @@ export function ParticipantProfilePage({
                     <StatusBadge value={person.segment} />
                     <StatusBadge value={person.consentStatus} />
                     {writing ? (
-                      <label className="d-flex align-items-center gap-2 small mb-0 ms-md-2">
+                      <label className="d-flex align-items-center gap-2 small mb-0 ms-md-2 text-nowrap">
                         Change status
                         <select
                           className="form-select form-select-sm"
@@ -141,22 +149,7 @@ export function ParticipantProfilePage({
               </div>
             </div>
           </section>
-          <ul className="nav nav-tabs mb-3" role="tablist">
-            {(
-              [
-                ['details', 'Overview'],
-                ['participation', 'Projects'],
-                ['screening', 'Screeners'],
-                ['notes', 'Activity'],
-              ] as const
-            ).map(([id, label]) => (
-              <li className="nav-item" key={id}>
-                <button type="button" className={`nav-link ${tab === id ? 'active' : ''}`} aria-selected={tab === id} onClick={() => setTab(id)}>
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Tabs tabs={PROFILE_TABS} active={tab} onChange={setTab} label="Participant sections" />
           {tab === 'details' ? (
           <div className="row g-3">
             <div className="col-lg-6">
@@ -201,14 +194,7 @@ export function ParticipantProfilePage({
             <div className="col-12">
               <section className="card app-card">
                 <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h2 className="h5 mb-0">Study participation</h2>
-                    {writing ? (
-                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setParticipation(true)}>
-                        Add study participation
-                      </button>
-                    ) : null}
-                  </div>
+                  <h2 className="h5 mb-3">Study participation</h2>
                   {data.participations.length === 0 ? (
                     <p className="text-secondary mb-0">No participation records yet.</p>
                   ) : (
@@ -217,10 +203,11 @@ export function ParticipantProfilePage({
                       columns={PARTICIPATION_COLUMNS}
                       searchFields={PARTICIPATION_SEARCH}
                       filterFields={PARTICIPATION_FILTERS}
-                      searchPlaceholder="Study or incentive"
+                      searchPlaceholder="Project, study, or incentive"
                       rows={data.participations.map((item) => ({
                         id: item.id,
                         cells: {
+                          project: item.projectName,
                           study: item.studyName,
                           date: recordDate(item.participationDate),
                           method: item.method,
@@ -228,7 +215,7 @@ export function ParticipantProfilePage({
                           status: item.status,
                         },
                         links: {
-                          study: { href: `/projects/${item.projectId}`, detail: item.notes || undefined },
+                          project: { href: `/projects/${item.projectId}`, detail: item.notes || undefined },
                           ...(item.incentiveAmount != null
                             ? { incentive: { detail: `${formatMoney(item.incentiveAmount)} · ${item.incentiveStatus ?? ''}` } }
                             : {}),

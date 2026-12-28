@@ -67,7 +67,10 @@ export function IncentivesPage({
         },
         links: {
           participant: { href: `/participants/${item.participantId}`, detail: item.participantCode },
-          project: { href: `/projects/${item.projectId}`, detail: item.description },
+          project: {
+            href: `/projects/${item.projectId}`,
+            detail: item.description && item.description !== formatMoney(item.amount) ? item.description : undefined,
+          },
         },
       })),
     [data],

@@ -49,10 +49,10 @@ export function ScreenersPage({
   const designing = canDesign(user.role);
   const columns = useMemo<RecordColumn[]>(
     () => [
-      { name: 'name', title: 'Screener', minWidth: '12rem' },
+      { name: 'name', title: 'Screener', minWidth: '10rem' },
       { name: 'description', title: 'Description', hidden: true },
-      { name: 'project', title: 'Project', choices: recordChoices((data ?? []).map((screener) => screener.projectName)), minWidth: '10rem' },
-      { name: 'status', title: 'Status', choices: SCREENER_STATUSES, minWidth: '8rem' },
+      { name: 'project', title: 'Project', choices: recordChoices((data ?? []).map((screener) => screener.projectName)), minWidth: '8rem' },
+      { name: 'status', title: 'Status', choices: SCREENER_STATUSES, minWidth: '7rem' },
       { name: 'screened', title: 'Screened', inputType: 'number' },
       { name: 'eligible', title: 'Eligible', inputType: 'number' },
       { name: 'disqualified', title: 'Disqualified', inputType: 'number', minWidth: '7rem' },
@@ -169,12 +169,17 @@ export function RulesDialog({
         <div className="border rounded-3 p-3 mb-3" key={rule.id}>
           <div className="row g-3">
             <div className="col-md-3">
-              <label className="form-label">Question</label>
-              <input className="form-control" list={`questions-${screener.id}`} value={rule.question} disabled={!canEdit} onChange={(event) => update(index, { question: event.target.value })} />
+              <label className="form-label" htmlFor={`rule-question-${rule.id}`}>Question</label>
+              <select id={`rule-question-${rule.id}`} className="form-select" value={rule.question} disabled={!canEdit} onChange={(event) => update(index, { question: event.target.value })}>
+                {names.includes(rule.question) ? null : <option value={rule.question}>{rule.question || 'Choose a question'}</option>}
+                {names.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
             </div>
             <div className="col-md-3">
-              <label className="form-label">Operator</label>
-              <select className="form-select" value={rule.operator} disabled={!canEdit} onChange={(event) => update(index, { operator: event.target.value as QualificationRule['operator'] })}>
+              <label className="form-label" htmlFor={`rule-operator-${rule.id}`}>Operator</label>
+              <select id={`rule-operator-${rule.id}`} className="form-select" value={rule.operator} disabled={!canEdit} onChange={(event) => update(index, { operator: event.target.value as QualificationRule['operator'] })}>
                 {RULE_OPERATORS.map((operator) => (
                   <option key={operator} value={operator}>
                     {OPERATOR_LABEL[operator]}
@@ -183,19 +188,19 @@ export function RulesDialog({
               </select>
             </div>
             <div className="col-md-3">
-              <label className="form-label">Expected value</label>
-              <input className="form-control" value={rule.expected} disabled={!canEdit || rule.operator === 'empty' || rule.operator === 'notEmpty'} onChange={(event) => update(index, { expected: event.target.value })} />
+              <label className="form-label" htmlFor={`rule-expected-${rule.id}`}>Expected value</label>
+              <input id={`rule-expected-${rule.id}`} className="form-control" value={rule.expected} disabled={!canEdit || rule.operator === 'empty' || rule.operator === 'notEmpty'} onChange={(event) => update(index, { expected: event.target.value })} />
             </div>
             <div className="col-md-3">
-              <label className="form-label">If it fails</label>
-              <select className="form-select" value={rule.failStatus} disabled={!canEdit} onChange={(event) => update(index, { failStatus: event.target.value as QualificationRule['failStatus'] })}>
+              <label className="form-label" htmlFor={`rule-fail-${rule.id}`}>If it fails</label>
+              <select id={`rule-fail-${rule.id}`} className="form-select" value={rule.failStatus} disabled={!canEdit} onChange={(event) => update(index, { failStatus: event.target.value as QualificationRule['failStatus'] })}>
                 <option>Disqualified</option>
                 <option>Pending review</option>
               </select>
             </div>
             <div className="col-md-9">
-              <label className="form-label">Reason</label>
-              <input className="form-control" value={rule.reason} disabled={!canEdit} onChange={(event) => update(index, { reason: event.target.value })} />
+              <label className="form-label" htmlFor={`rule-reason-${rule.id}`}>Reason</label>
+              <input id={`rule-reason-${rule.id}`} className="form-control" value={rule.reason} disabled={!canEdit} onChange={(event) => update(index, { reason: event.target.value })} />
             </div>
             {canEdit ? (
               <div className="col-md-3 d-flex align-items-end">
@@ -207,11 +212,6 @@ export function RulesDialog({
           </div>
         </div>
       ))}
-      <datalist id={`questions-${screener.id}`}>
-        {names.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
       {rules.length === 0 ? <p className="text-secondary">No rules yet. A submission stays in pending review until a rule is saved.</p> : null}
       {canEdit ? (
         <div className="d-flex flex-wrap gap-2">

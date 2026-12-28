@@ -45,15 +45,15 @@ export function CreatorDialog({
     <Modal title={title} size="fullscreen" onClose={onClose}>
       <div className="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
         <p className="text-secondary mb-0">{description}</p>
-        <div className="d-flex flex-wrap gap-2">
+        <div className="d-flex flex-nowrap gap-2 align-items-start">
           {defaultSchema ? (
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => (creator.JSON = structuredClone(defaultSchema))}>
+            <button type="button" className="btn btn-outline-secondary btn-sm text-nowrap" onClick={() => (creator.JSON = structuredClone(defaultSchema))}>
               Reset to default
             </button>
           ) : null}
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm text-nowrap"
             disabled={saving}
             onClick={() => {
               setSaving(true);

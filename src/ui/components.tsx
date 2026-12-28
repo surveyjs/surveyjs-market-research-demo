@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 const TONES: Record<string, string> = {
   Active: 'text-bg-success',
@@ -80,17 +81,24 @@ export function useDocumentTitle(title: string) {
 export function useAsync<T>(load: () => Promise<T>, deps: React.DependencyList) {
   const loadRef = useRef(load);
   loadRef.current = load;
+  const dataRef = useRef<T | null>(null);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const store = (value: T | null) => {
+    dataRef.current = value;
+    setData(value);
+  };
+
   const reload = useCallback(async () => {
-    setLoading(true);
+    // A refresh after a save keeps the current view on screen, so grids keep their search and filters.
+    if (dataRef.current === null) setLoading(true);
     setError('');
     try {
-      setData(await loadRef.current());
+      store(await loadRef.current());
     } catch (err) {
-      setData(null);
+      store(null);
       setError(err instanceof Error ? err.message : 'The request failed.');
     } finally {
       setLoading(false);
@@ -100,10 +108,41 @@ export function useAsync<T>(load: () => Promise<T>, deps: React.DependencyList) 
   }, deps);
 
   useEffect(() => {
+    store(null);
     void reload();
   }, [reload]);
 
-  return { data, error, loading, reload, setData };
+  return { data, error, loading, reload, setData: store };
+}
+
+const escapeLayers: Array<() => void> = [];
+let escapeListening = false;
+
+function popupIsOpen(): boolean {
+  return [...document.querySelectorAll<HTMLElement>('.sv-popup, .sv-dropdown-popup')].some(
+    (popup) => popup.offsetParent !== null || getComputedStyle(popup).display !== 'none',
+  );
+}
+
+/** Escape closes only the top dialog, and an open SurveyJS popup handles Escape first. */
+function useEscapeToClose(onClose: () => void) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const layer = () => closeRef.current();
+    escapeLayers.push(layer);
+    if (!escapeListening) {
+      escapeListening = true;
+      window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || popupIsOpen()) return;
+        escapeLayers[escapeLayers.length - 1]?.();
+      });
+    }
+    return () => {
+      const index = escapeLayers.lastIndexOf(layer);
+      if (index >= 0) escapeLayers.splice(index, 1);
+    };
+  }, []);
 }
 
 export function SidePanel({
@@ -116,19 +155,15 @@ export function SidePanel({
   children: React.ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  useEscapeToClose(onClose);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
     closeRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <>
@@ -144,6 +179,51 @@ export function SidePanel({
   );
 }
 
+export function Tabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+  label,
+}: {
+  tabs: ReadonlyArray<readonly [T, string]>;
+  active: T;
+  onChange: (tab: T) => void;
+  label: string;
+}) {
+  return (
+    <ul className="nav nav-tabs flex-nowrap overflow-x-auto mb-3" role="tablist" aria-label={label}>
+      {tabs.map(([id, text]) => (
+        <li className="nav-item" role="presentation" key={id}>
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            className={`nav-link text-nowrap ${active === id ? 'active' : ''}`}
+            aria-selected={active === id}
+            onClick={() => onChange(id)}
+          >
+            {text}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Reads the active tab from the `tab` query parameter, so a reload or a shared link opens the same tab. */
+export function useTabParam<T extends string>(tabs: ReadonlyArray<readonly [T, string]>): [T, (tab: T) => void] {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab');
+  const active = tabs.find(([id]) => id === requested)?.[0] ?? tabs[0][0];
+  const change = (tab: T) => {
+    const next = new URLSearchParams(params);
+    if (tab === tabs[0][0]) next.delete('tab');
+    else next.set('tab', tab);
+    setParams(next, { replace: true });
+  };
+  return [active, change];
+}
+
 export function Modal({
   title,
   onClose,
@@ -156,19 +236,15 @@ export function Modal({
   size?: 'sm' | 'lg' | 'xl' | 'fullscreen';
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  useEscapeToClose(onClose);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
     closeRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, []);
 
   const dialogClass = size === 'fullscreen' ? 'modal-fullscreen' : size === 'sm' ? 'modal-sm modal-dialog-centered' : `modal-${size} modal-dialog-centered survey-modal`;
   return (

@@ -12,13 +12,13 @@ import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { canDesign, canWrite } from '../ui/access';
-import { PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { PageHeader, PageState, StatusBadge, Tabs, useAsync, useDocumentTitle, useTabParam } from '../ui/components';
 
 const PARTICIPANT_COLUMNS: RecordColumn[] = [
   { name: 'name', title: 'Name', minWidth: '10rem' },
   { name: 'code', title: 'ID', minWidth: '7rem' },
   { name: 'city', title: 'City', minWidth: '7rem' },
-  { name: 'status', title: 'Status', choices: PARTICIPANT_STATUSES, minWidth: '8rem' },
+  { name: 'status', title: 'Participant status', choices: PARTICIPANT_STATUSES, minWidth: '8rem' },
 ];
 const PARTICIPANT_SEARCH = ['name', 'code', 'city'];
 const PARTICIPANT_FILTERS: FilterFieldConfig[] = [{ name: 'status' }];
@@ -46,6 +46,13 @@ const STUDY_COLUMNS: RecordColumn[] = [
   { name: 'method', title: 'Method', minWidth: '8rem' },
 ];
 
+const PROJECT_TABS = [
+  ['overview', 'Overview'],
+  ['studies', 'Studies & Surveys'],
+  ['participants', 'Participants'],
+  ['screeners', 'Screeners'],
+] as const;
+
 const SCREENER_COLUMNS: RecordColumn[] = [
   { name: 'name', title: 'Screener', minWidth: '12rem' },
   { name: 'responses', title: 'Responses', inputType: 'number' },
@@ -70,7 +77,7 @@ export function ProjectDetailPage({
   const [screener, setScreener] = useState(false);
   const [participation, setParticipation] = useState(false);
   const [sending, setSending] = useState(false);
-  const [tab, setTab] = useState<'overview' | 'studies' | 'participants' | 'screeners'>('overview');
+  const [tab, setTab] = useTabParam(PROJECT_TABS);
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
   const project = data?.project;
@@ -181,22 +188,7 @@ export function ProjectDetailPage({
               {project.recruited} / {project.recruitmentTarget} recruited
             </span>
           </div>
-          <ul className="nav nav-tabs mb-3" role="tablist">
-            {(
-              [
-                ['overview', 'Overview'],
-                ['studies', 'Studies & Surveys'],
-                ['participants', 'Participants'],
-                ['screeners', 'Screeners'],
-              ] as const
-            ).map(([id, label]) => (
-              <li className="nav-item" key={id}>
-                <button type="button" className={`nav-link ${tab === id ? 'active' : ''}`} aria-selected={tab === id} onClick={() => setTab(id)}>
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Tabs tabs={PROJECT_TABS} active={tab} onChange={setTab} label="Project sections" />
           {tab === 'overview' ? (
           <div className="row g-3">
             <div className="col-lg-7">
@@ -325,7 +317,10 @@ export function ProjectDetailPage({
               <section className="card app-card">
                 <div className="card-body">
                   <div className="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                    <h2 className="h5 mb-0">Participants</h2>
+                    <div>
+                      <h2 className="h5 mb-1">Participants</h2>
+                      <p className="text-secondary small mb-0">People assigned to this project. Status is the participant's panel status.</p>
+                    </div>
                     {writing ? (
                       <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setParticipation(true)}>
                         Add participation
@@ -353,7 +348,8 @@ export function ProjectDetailPage({
                       }))}
                     />
                   )}
-                  <h3 className="h6 mt-3">Participation records</h3>
+                  <h3 className="h6 mt-3 mb-1">Participation records</h3>
+                  <p className="text-secondary small">Each study visit or survey for a participant, with the status of that participation.</p>
                   {data.participations.length === 0 ? (
                     <p className="text-secondary mb-0">No participation records yet.</p>
                   ) : (
@@ -449,7 +445,7 @@ export function ProjectDetailPage({
               }}
             />
           ) : null}
-          {sending ? <SendScreenerDialog onClose={() => setSending(false)} onComplete={(message) => { showToast(message); reload(); }} /> : null}
+          {sending ? <SendScreenerDialog projectId={project.id} onClose={() => setSending(false)} onComplete={(message) => { showToast(message); reload(); }} /> : null}
         </>
       ) : null}
     </PageState>

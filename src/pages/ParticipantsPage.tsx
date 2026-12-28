@@ -27,17 +27,17 @@ const PREFILL = {
 };
 
 const COLUMNS: RecordColumn[] = [
-  { name: 'name', title: 'Participant', minWidth: '10rem' },
-  { name: 'participantId', title: 'Participant ID', hidden: true },
+  { name: 'name', title: 'Participant', minWidth: '9rem' },
+  { name: 'participantId', title: 'Participant ID', minWidth: '6.5rem' },
   { name: 'phone', title: 'Phone', hidden: true },
-  { name: 'segment', title: 'Segment', choices: SEGMENTS, hidden: true },
+  { name: 'segment', title: 'Segment', choices: SEGMENTS, minWidth: '8rem' },
   { name: 'email', title: 'Email', minWidth: '12rem' },
-  { name: 'status', title: 'Status', choices: PARTICIPANT_STATUSES, minWidth: '8rem' },
+  { name: 'status', title: 'Status', choices: PARTICIPANT_STATUSES, minWidth: '7rem' },
   { name: 'projects', title: 'Projects', inputType: 'number' },
-  { name: 'studies', title: 'Studies', inputType: 'number' },
-  { name: 'screeners', title: 'Screeners', inputType: 'number' },
-  { name: 'added', title: 'Date added', inputType: 'date', minWidth: '8rem' },
-  { name: 'lastStudy', title: 'Last activity', minWidth: '10rem' },
+  { name: 'studies', title: 'Studies', inputType: 'number', hidden: true },
+  { name: 'screeners', title: 'Screeners', inputType: 'number', hidden: true },
+  { name: 'added', title: 'Date added', inputType: 'date', minWidth: '7rem', hidden: true },
+  { name: 'lastStudy', title: 'Last activity', minWidth: '8rem' },
 ];
 
 const SEARCH_FIELDS = ['name', 'participantId', 'email', 'phone', 'lastStudy'];

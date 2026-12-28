@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Model, Question, QuestionFilterModel, QuestionMatrixDropdownModel } from 'survey-core';
 import { Survey } from 'survey-react-ui';
@@ -90,6 +90,7 @@ export function RecordGrid({
   const navigate = useNavigate();
   const latest = useRef({ columns, rows, getActions });
   latest.current = { columns, rows, getActions };
+  const [noMatches, setNoMatches] = useState(false);
 
   const schemaKey = JSON.stringify({
     showTitle: false,
@@ -236,12 +237,43 @@ export function RecordGrid({
     const matrix = survey.getQuestionByName('rows') as QuestionMatrixDropdownModel;
     matrix.blockAnimations();
     applyRows(matrix, latest.current.rows);
+    if (filter) {
+      const saved = readGridState(id);
+      if (saved?.filters) filter.value = { filters: saved.filters };
+      if (saved?.searchString) filter.searchString = saved.searchString;
+    }
     return survey;
   }, [schemaKey, id]);
 
   useEffect(() => {
-    applyRows(model.getQuestionByName('rows') as QuestionMatrixDropdownModel, rows);
+    const matrix = model.getQuestionByName('rows') as QuestionMatrixDropdownModel;
+    applyRows(matrix, rows);
+    setNoMatches(rows.length > 0 && matrix.visibleRows.length === 0);
   }, [model, rows]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const sync = () => {
+      window.setTimeout(() => {
+        const matrix = model.getQuestionByName('rows') as QuestionMatrixDropdownModel;
+        const filter = model.getQuestionByName('recordFilter') as QuestionFilterModel | null;
+        setNoMatches(latest.current.rows.length > 0 && matrix.visibleRows.length === 0);
+        if (filter) {
+          writeGridState(id, {
+            searchString: filter.searchString,
+            filters: (filter.value as { filters?: Record<string, unknown> } | undefined)?.filters,
+          });
+        }
+      }, 0);
+    };
+    host.addEventListener('input', sync);
+    host.addEventListener('click', sync);
+    return () => {
+      host.removeEventListener('input', sync);
+      host.removeEventListener('click', sync);
+    };
+  }, [model, id]);
 
   useEffect(() => {
     if (hostRef.current) demoTools.mark(hostRef.current);
@@ -261,6 +293,31 @@ export function RecordGrid({
   return (
     <div id={id} ref={hostRef} className="survey-host record-grid" onClick={openLink}>
       <Survey model={model} />
+      {noMatches ? (
+        <p className="record-grid__empty text-secondary mb-0" role="status">
+          No records match the current search and filters.
+        </p>
+      ) : null}
     </div>
   );
+}
+
+type GridState = { searchString?: string; filters?: Record<string, unknown> };
+
+function readGridState(id: string): GridState | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(`grid:${id}`) ?? 'null') as GridState | null;
+  } catch {
+    return null;
+  }
+}
+
+function writeGridState(id: string, value: unknown) {
+  try {
+    const state = value as GridState;
+    if (!state.searchString && !Object.keys(state.filters ?? {}).length) sessionStorage.removeItem(`grid:${id}`);
+    else sessionStorage.setItem(`grid:${id}`, JSON.stringify(state));
+  } catch {
+    // Storage can be unavailable. The grid still works for this view.
+  }
 }

@@ -21,6 +21,22 @@ function createDemoTools() {
     outlinesButton.title = `${demoDisplay.outlines ? 'Hide' : 'Show'} outlines around SurveyJS components`;
   }
 
+  // SurveyJS renders dialogs on document.body, outside the survey root that carries the theme class.
+  // Without that class the Bootstrap adapter variables never reach confirm buttons, filter dialogs, or dropdowns.
+  const themePopup = (node: Node) => {
+    if (!(node instanceof HTMLElement)) return;
+    const popups = node.matches('.sv-popup, .sv-dropdown-popup')
+      ? [node]
+      : [...node.querySelectorAll<HTMLElement>('.sv-popup, .sv-dropdown-popup')];
+    popups.forEach((popup) => popup.classList.add('sd-theme-root', 'sjs-theme-overrides'));
+  };
+  themePopup(document.body);
+  new MutationObserver((records) => {
+    records.forEach((record) => record.addedNodes.forEach(themePopup));
+    // SurveyJS can rewrite a popup class after it is inserted. Reapply on the next frame.
+    requestAnimationFrame(() => themePopup(document.body));
+  }).observe(document.body, { childList: true, subtree: true });
+
   dock.addEventListener('click', (event) => {
     const action = (event.target as Element).closest<HTMLElement>('[data-demo-action]')?.dataset.demoAction;
     if (!action) return;

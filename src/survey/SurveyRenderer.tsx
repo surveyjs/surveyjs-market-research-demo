@@ -46,9 +46,17 @@ export function SurveyRenderer({
       showTitle: !hideTitle,
       showNavigationButtons: showNavigation,
       mode: readOnly ? 'display' : 'edit',
+      // An edit form shows every page, so Save stays one click away.
+      ...(data && !readOnly ? { questionsOnPageMode: 'singlePage' } : {}),
     });
     next.elementIdPrefix = `${id}-`;
     next.autoFocusFirstQuestion = false;
+    // A read-only survey still needs Next and Previous to reach its other pages.
+    if (readOnly) next.showCompleteButton = false;
+    if (!readOnly && next.visiblePages.length > 1 && !next.showProgressBar) {
+      next.showProgressBar = 'top';
+      next.progressBarType = 'pages';
+    }
     // Commit text while the field is focused. The default onBlur mode drops a
     // Search click: blur writes the value, the survey re-renders, and the click is lost.
     next.textUpdateMode = 'onTyping';
@@ -72,7 +80,7 @@ export function SurveyRenderer({
             const question = next.getQuestionByName(name);
             if (!question?.readOnly) next.setValue(name, value);
           });
-          next.clearErrors();
+          next.getAllQuestions().forEach((question) => question.clearErrors());
         },
       });
     }
