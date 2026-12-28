@@ -481,6 +481,110 @@ export const BRAND_SURVEY_SCHEMA = {
   ],
 };
 
+export const BANKING_SURVEY_SCHEMA = {
+  title: 'Mobile Banking Task Survey',
+  description: 'Ease of common mobile banking tasks.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit survey',
+  pages: [
+    {
+      name: 'tasks',
+      elements: [
+        radio('loginEase', 'How easy was it to sign in?', ['Very easy', 'Easy', 'Difficult'], true),
+        { type: 'rating', name: 'transferEase', title: 'How easy was a transfer?', rateMin: 1, rateMax: 5, isRequired: true },
+        { type: 'comment', name: 'painPoint', title: 'What slowed you down?', rows: 3 },
+      ],
+    },
+  ],
+};
+
+export const SNACK_SURVEY_SCHEMA = {
+  title: 'Healthy Snack Concept Survey',
+  description: 'Appeal of the three snack concepts.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit survey',
+  pages: [
+    {
+      name: 'concepts',
+      elements: [
+        radio('favouriteConcept', 'Which concept would you buy?', ['Oat Crunch', 'Berry Bites', 'Herb Crisps'], true),
+        { type: 'rating', name: 'appeal', title: 'How appealing is that concept?', rateMin: 1, rateMax: 5, isRequired: true },
+        radio('buyAgain', 'Would you buy it again?', YES_NO, true),
+        { type: 'comment', name: 'conceptNote', title: 'What would you change?' },
+      ],
+    },
+  ],
+};
+
+export const CONCEPT_SURVEY_SCHEMA = {
+  title: 'Product Concept Survey',
+  description: 'First reaction to the new product concept.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit survey',
+  pages: [
+    {
+      name: 'concept',
+      elements: [
+        radio('understood', 'Is the concept clear?', YES_NO, true),
+        { type: 'rating', name: 'interest', title: 'How interested are you?', rateMin: 0, rateMax: 10, isRequired: true },
+        { type: 'comment', name: 'conceptFeedback', title: 'What is the main reason for that score?', isRequired: true },
+      ],
+    },
+  ],
+};
+
+export const USABILITY_SURVEY_SCHEMA = {
+  title: 'Website Journey Survey',
+  description: 'Friction points in the purchase journey.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit survey',
+  pages: [
+    {
+      name: 'journey',
+      elements: [
+        radio('foundProduct', 'Did you find the product quickly?', YES_NO, true),
+        { type: 'rating', name: 'checkoutEase', title: 'How easy was checkout?', rateMin: 1, rateMax: 5, isRequired: true },
+        { type: 'checkbox', name: 'friction', title: 'Where did you hesitate?', choices: ['Search', 'Product page', 'Basket', 'Checkout', 'Delivery'] },
+        { type: 'comment', name: 'journeyNote', title: 'Describe the hardest step.' },
+      ],
+    },
+  ],
+};
+
+export const DIARY_SURVEY_SCHEMA = {
+  title: 'Holiday Shopping Diary',
+  description: 'A short diary entry after a shopping trip.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit diary',
+  pages: [
+    {
+      name: 'diary',
+      elements: [
+        { type: 'text', name: 'tripDate', title: 'Shopping date', inputType: 'date', isRequired: true },
+        radio('tripChannel', 'Where did you shop?', SHOPPING_CHANNELS, true),
+        { type: 'text', name: 'tripSpend', title: 'Amount spent (£)', inputType: 'number', isRequired: true, min: 0 },
+        { type: 'comment', name: 'tripNote', title: 'What did you buy, and why?' },
+      ],
+    },
+  ],
+};
+
+export const EXIT_SURVEY_SCHEMA = {
+  title: 'Brand Tracker Exit Survey',
+  description: 'Closing questions after the brand measure.',
+  showQuestionNumbers: 'off',
+  completeText: 'Submit survey',
+  pages: [
+    {
+      name: 'exit',
+      elements: [
+        radio('rememberAd', 'Do you remember a recent advert?', YES_NO, true),
+        { type: 'rating', name: 'trust', title: 'How much do you trust the brand?', rateMin: 1, rateMax: 5, isRequired: true },
+      ],
+    },
+  ],
+};
+
 export const FEEDBACK_SURVEY_SCHEMA = {
   title: 'Post-Study Feedback',
   showQuestionNumbers: 'off',

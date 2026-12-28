@@ -13,6 +13,7 @@ export function SurveyRenderer({
   actions = [],
   prefill,
   readOnly = false,
+  readOnlyMode,
   hideTitle = false,
   showNavigation = true,
   completeText,
@@ -26,6 +27,7 @@ export function SurveyRenderer({
   actions?: SurveyAction[];
   prefill?: Record<string, unknown>;
   readOnly?: boolean;
+  readOnlyMode?: 'readonly' | 'view';
   hideTitle?: boolean;
   showNavigation?: boolean;
   completeText?: string;
@@ -45,7 +47,7 @@ export function SurveyRenderer({
       widthMode: 'responsive',
       showTitle: !hideTitle,
       showNavigationButtons: showNavigation,
-      mode: readOnly ? 'display' : 'edit',
+      ...(readOnly && readOnlyMode ? { readOnly: true, readOnlyMode } : { mode: readOnly ? 'display' : 'edit' }),
       // An edit form shows every page, so Save stays one click away.
       ...(data && !readOnly ? { questionsOnPageMode: 'singlePage' } : {}),
     });
@@ -95,12 +97,17 @@ export function SurveyRenderer({
     return next;
     // The model is created once for this schema and mode. Callers pass a key to rebuild it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, schema, readOnly, hideTitle, showNavigation, completeText]);
+  }, [id, schema, readOnly, readOnlyMode, hideTitle, showNavigation, completeText]);
 
   useEffect(() => {
     if (hostRef.current) demoTools.mark(hostRef.current);
     handlers.current.onModel?.(model);
   }, [model]);
+
+  useEffect(() => {
+    if (!readOnly || !data) return;
+    model.data = structuredClone(data) as Record<string, unknown>;
+  }, [model, data, readOnly]);
 
   return (
     <div id={id} ref={hostRef} className="survey-host">

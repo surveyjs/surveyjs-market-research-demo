@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SendScreenerDialog } from '../components/screeners/SendScreenerDialog';
 import { PARTICIPANT_STATUSES, PARTICIPATION_METHODS, PARTICIPATION_STATUSES, QUALIFICATION_STATUSES } from '../domain/constants';
@@ -9,6 +9,7 @@ import { researchRepository } from '../repositories/researchRepository';
 import { confirmSurveyAction } from '../survey/confirm';
 import { FilterFieldConfig, RecordColumn, RecordGrid, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
+import { SurveyRenderer } from '../survey/SurveyRenderer';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { ScreeningRecord } from '../types/research';
@@ -49,6 +50,43 @@ const SCREENING_FILTERS: FilterFieldConfig[] = [
   { name: 'submitted', showInQuickFilters: false },
 ];
 
+const BASIC_DETAILS_SCHEMA = {
+  title: 'Basic details',
+  showNavigationButtons: false,
+  pages: [
+    {
+      name: 'basic',
+      elements: [
+        { type: 'text', name: 'ageBand', title: 'Age band' },
+        { type: 'text', name: 'occupation', title: 'Occupation' },
+        { type: 'text', name: 'recruitmentSource', title: 'Recruitment source' },
+        { type: 'text', name: 'shoppingFrequency', title: 'Shopping frequency' },
+        { type: 'text', name: 'dateOfBirth', title: 'Date of birth' },
+      ],
+    },
+  ],
+};
+
+const CONTACT_DETAILS_SCHEMA = {
+  title: 'Contact details',
+  showNavigationButtons: false,
+  pages: [
+    {
+      name: 'contact',
+      elements: [
+        { type: 'text', name: 'email', title: 'Email' },
+        { type: 'text', name: 'phone', title: 'Phone' },
+        { type: 'text', name: 'city', title: 'City' },
+        { type: 'text', name: 'preferredDevice', title: 'Preferred device' },
+      ],
+    },
+  ],
+};
+
+function displayValue(value: string): string {
+  return value || '—';
+}
+
 const NOTE_COLUMNS: RecordColumn[] = [
   { name: 'note', title: 'Note', minWidth: '16rem' },
   { name: 'author', title: 'Author', minWidth: '8rem' },
@@ -75,6 +113,31 @@ export function ParticipantProfilePage({
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
   const person = data?.participant;
+  const basicData = useMemo(
+    () =>
+      person
+        ? {
+            ageBand: displayValue(person.ageBand),
+            occupation: displayValue(person.occupation),
+            recruitmentSource: displayValue(person.recruitmentSource),
+            shoppingFrequency: displayValue(person.shoppingFrequency),
+            dateOfBirth: formatDate(person.dateOfBirth),
+          }
+        : undefined,
+    [person],
+  );
+  const contactData = useMemo(
+    () =>
+      person
+        ? {
+            email: displayValue(person.email),
+            phone: displayValue(person.phone),
+            city: displayValue(person.city),
+            preferredDevice: displayValue(person.preferredDevice),
+          }
+        : undefined,
+    [person],
+  );
   useDocumentTitle(person?.fullName ?? 'Participant');
 
   return (
@@ -155,36 +218,32 @@ export function ParticipantProfilePage({
             <div className="col-lg-6">
               <section className="card app-card h-100">
                 <div className="card-body">
-                  <h2 className="h5">Basic details</h2>
-                  <dl className="row mb-0">
-                    <dt className="col-sm-5">Age band</dt>
-                    <dd className="col-sm-7">{person.ageBand}</dd>
-                    <dt className="col-sm-5">Occupation</dt>
-                    <dd className="col-sm-7">{person.occupation || '—'}</dd>
-                    <dt className="col-sm-5">Recruitment source</dt>
-                    <dd className="col-sm-7">{person.recruitmentSource || '—'}</dd>
-                    <dt className="col-sm-5">Shopping frequency</dt>
-                    <dd className="col-sm-7">{person.shoppingFrequency || '—'}</dd>
-                    <dt className="col-sm-5">Date of birth</dt>
-                    <dd className="col-sm-7">{formatDate(person.dateOfBirth)}</dd>
-                  </dl>
+                  <div className="participant-details">
+                    <SurveyRenderer
+                      id="participant-basic"
+                      schema={BASIC_DETAILS_SCHEMA}
+                      data={basicData}
+                      readOnly
+                      readOnlyMode="view"
+                      showNavigation={false}
+                    />
+                  </div>
                 </div>
               </section>
             </div>
             <div className="col-lg-6">
               <section className="card app-card h-100">
                 <div className="card-body">
-                  <h2 className="h5">Contact details</h2>
-                  <dl className="row mb-0">
-                    <dt className="col-sm-5">Email</dt>
-                    <dd className="col-sm-7">{person.email}</dd>
-                    <dt className="col-sm-5">Phone</dt>
-                    <dd className="col-sm-7">{person.phone || '—'}</dd>
-                    <dt className="col-sm-5">City</dt>
-                    <dd className="col-sm-7">{person.city || '—'}</dd>
-                    <dt className="col-sm-5">Preferred device</dt>
-                    <dd className="col-sm-7">{person.preferredDevice || '—'}</dd>
-                  </dl>
+                  <div className="participant-details">
+                    <SurveyRenderer
+                      id="participant-contact"
+                      schema={CONTACT_DETAILS_SCHEMA}
+                      data={contactData}
+                      readOnly
+                      readOnlyMode="view"
+                      showNavigation={false}
+                    />
+                  </div>
                 </div>
               </section>
             </div>

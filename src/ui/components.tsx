@@ -191,7 +191,7 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <ul className="nav nav-tabs flex-nowrap overflow-x-auto mb-3" role="tablist" aria-label={label}>
+    <ul className="nav nav-tabs mb-3" role="tablist" aria-label={label}>
       {tabs.map(([id, text]) => (
         <li className="nav-item" role="presentation" key={id}>
           <button

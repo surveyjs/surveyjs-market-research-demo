@@ -5,9 +5,13 @@ import {
   AGE_SCREENER_SCHEMA,
   BANKING_RULES,
   BANKING_SCREENER_SCHEMA,
+  BANKING_SURVEY_SCHEMA,
   BRAND_SURVEY_SCHEMA,
   CATEGORY_RULES,
   CATEGORY_SCREENER_SCHEMA,
+  CONCEPT_SURVEY_SCHEMA,
+  DIARY_SURVEY_SCHEMA,
+  EXIT_SURVEY_SCHEMA,
   FEEDBACK_SURVEY_SCHEMA,
   FORM_DEFINITIONS,
   HOLIDAY_RULES,
@@ -15,6 +19,8 @@ import {
   SHOPPING_SURVEY_SCHEMA,
   SNACK_RULES,
   SNACK_SCREENER_SCHEMA,
+  SNACK_SURVEY_SCHEMA,
+  USABILITY_SURVEY_SCHEMA,
 } from '../src/survey/catalog';
 import { hashPassword } from './password';
 
@@ -108,9 +114,27 @@ export function seedDatabase(db: Sql): void {
   const jobs = ['Retail Buyer', 'Software Engineer', 'Nurse', 'Teacher', 'Designer', 'Analyst', 'Chef', 'Driver'];
   const methods = ['Online Survey', 'Video Interview', 'Focus Group', 'In-person Interview'];
   const statuses = ['Completed', 'Completed', 'Scheduled', 'Invited'];
+  const personStatuses = ['Active', 'Active', 'Inactive', 'Invited', 'Archived', 'Do not contact'];
+  const emailHosts = ['example.com', 'panel.acme.test', 'mail.example.org'];
+  const studySlots = [
+    { projectId: 'proj-holiday', studyId: 'study-holiday', start: '2025-11-01', span: 80 },
+    { projectId: 'proj-banking', studyId: 'study-banking', start: '2026-08-12', span: 40 },
+    { projectId: 'proj-concept', studyId: 'study-concept', start: '2026-10-01', span: 30 },
+    { projectId: 'proj-brand', studyId: 'study-brand', start: '2026-03-01', span: 28 },
+    { projectId: 'proj-usability', studyId: 'study-usability', start: '2026-01-01', span: 28 },
+    { projectId: 'proj-snacks', studyId: 'study-snacks', start: '2026-10-01', span: 20 },
+  ];
+  const incentiveTypes = ['Voucher', 'Cash', 'Gift card'];
+  const incentiveAmounts = [15, 20, 25, 30, 40, 50, 75];
+  const incentiveStatuses = ['Planned', 'Pending', 'Approved', 'Distributed', 'Cancelled'];
+
+  const incentiveDescription = (type: string, amount: number) => {
+    if (type === 'Cash') return `£${amount}`;
+    if (type === 'Gift card') return `£${amount} gift card`;
+    return `£${amount} voucher`;
+  };
 
   for (let index = 0; index < 60; index += 1) {
-    const holiday = index < 42;
     const id = `gen-p-${index}`;
     const code = `P-${20000 + index}`;
     const first = firstNames[index % firstNames.length];
@@ -123,39 +147,42 @@ export function seedDatabase(db: Sql): void {
         id, participant_code, first_name, last_name, date_of_birth, email, phone, city, occupation,
         preferred_device, shopping_frequency, recruitment_source, consent_status, status, segment,
         research_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Weekly', 'Panel partner', 'Consented', 'Active', ?, '', ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Weekly', 'Panel partner', 'Consented', ?, ?, '', ?, ?)`,
       id,
       code,
       first,
       last,
       `${year}-${month}-${day}`,
-      `panel.${code.toLowerCase()}@example.com`,
+      `${first.toLowerCase()}.${last.toLowerCase()}${index}@${emailHosts[index % emailHosts.length]}`,
       `+44 7700 ${String(100000 + index).slice(0, 6)}`,
       cities[index % cities.length],
       jobs[index % jobs.length],
       devices[index % devices.length],
+      personStatuses[index % personStatuses.length],
       segments[index % segments.length],
       '2025-10-15T09:00:00.000Z',
       '2025-10-15T09:00:00.000Z',
     );
 
+    if (index % 7 === 0) continue;
+
+    const slot = studySlots[index % studySlots.length];
     const status = statuses[index % statuses.length];
-    const method = holiday ? methods[index % methods.length] : 'Video Interview';
-    const date = holiday ? addDays('2025-11-01', index % 80) : addDays('2026-08-12', index % 40);
-    const amount = method === 'Video Interview' || method === 'In-person Interview' ? 40 : method === 'Focus Group' ? 30 : 15;
-    const incentiveType = amount === 40 ? 'Cash' : 'Voucher';
-    const incentiveStatus = status === 'Completed' ? 'Distributed' : status === 'Scheduled' ? 'Approved' : 'Pending';
-    const description = amount === 40 ? `£${amount}` : `£${amount} voucher`;
-    const projectId = holiday ? 'proj-holiday' : 'proj-banking';
-    const studyId = holiday ? 'study-holiday' : 'study-banking';
+    const method = methods[index % methods.length];
+    const date = addDays(slot.start, index % slot.span);
+    const wave = Math.floor(index / studySlots.length);
+    const incentiveType = incentiveTypes[wave % incentiveTypes.length];
+    const amount = incentiveAmounts[wave % incentiveAmounts.length];
+    const incentiveStatus = incentiveStatuses[(wave + (index % studySlots.length)) % incentiveStatuses.length];
+    const description = incentiveDescription(incentiveType, amount);
     run(
       `INSERT INTO participations (
         id, participant_id, project_id, study_id, participation_date, method, status, incentive_description, notes, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
       `gen-pa-${index}`,
       id,
-      projectId,
-      studyId,
+      slot.projectId,
+      slot.studyId,
       date,
       method,
       status,
@@ -170,13 +197,52 @@ export function seedDatabase(db: Sql): void {
       `gen-inc-${index}`,
       `gen-pa-${index}`,
       id,
-      projectId,
+      slot.projectId,
       incentiveType,
       amount,
       description,
       incentiveStatus,
       `${date}T12:00:00.000Z`,
       `${date}T12:00:00.000Z`,
+    );
+
+    if (index % 5 !== 0) continue;
+    const extra = studySlots[(index + 2) % studySlots.length];
+    if (extra.projectId === slot.projectId) continue;
+    const extraDate = addDays(extra.start, (index + 3) % extra.span);
+    const extraType = incentiveTypes[(index + 1) % incentiveTypes.length];
+    const extraAmount = incentiveAmounts[(index + 2) % incentiveAmounts.length];
+    const extraStatus = incentiveStatuses[(index + 2) % incentiveStatuses.length];
+    const extraDescription = incentiveDescription(extraType, extraAmount);
+    run(
+      `INSERT INTO participations (
+        id, participant_id, project_id, study_id, participation_date, method, status, incentive_description, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
+      `gen-pa-${index}-b`,
+      id,
+      extra.projectId,
+      extra.studyId,
+      extraDate,
+      methods[(index + 1) % methods.length],
+      statuses[(index + 1) % statuses.length],
+      extraDescription,
+      `${extraDate}T15:00:00.000Z`,
+      `${extraDate}T15:00:00.000Z`,
+    );
+    run(
+      `INSERT INTO incentives (
+        id, participation_id, participant_id, project_id, incentive_type, amount, description, status, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
+      `gen-inc-${index}-b`,
+      `gen-pa-${index}-b`,
+      id,
+      extra.projectId,
+      extraType,
+      extraAmount,
+      extraDescription,
+      extraStatus,
+      `${extraDate}T15:00:00.000Z`,
+      `${extraDate}T15:00:00.000Z`,
     );
   }
 
@@ -227,6 +293,12 @@ export function seedDatabase(db: Sql): void {
     ['survey-shopping', 'Main Shopping Habits Survey', 'Holiday shopping habits and purchase drivers.', 'proj-holiday', JSON.stringify(SHOPPING_SURVEY_SCHEMA), 12, 'Active', '2025-10-20T09:00:00.000Z', '2026-01-08T09:00:00.000Z'],
     ['survey-brand', 'Brand Perception Survey', 'Awareness and recommendation for the tracked brand.', 'proj-brand', JSON.stringify(BRAND_SURVEY_SCHEMA), 8, 'Active', '2026-02-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z'],
     ['survey-feedback', 'Post-Study Feedback', 'Short follow-up after a session.', 'proj-holiday', JSON.stringify(FEEDBACK_SURVEY_SCHEMA), 5, 'Draft', '2026-01-15T09:00:00.000Z', '2026-01-15T09:00:00.000Z'],
+    ['survey-banking', 'Mobile Banking Task Survey', 'Ease of common mobile banking tasks.', 'proj-banking', JSON.stringify(BANKING_SURVEY_SCHEMA), 10, 'Active', '2026-08-01T09:00:00.000Z', '2026-08-20T09:00:00.000Z'],
+    ['survey-snacks', 'Healthy Snack Concept Survey', 'Appeal of the three snack concepts.', 'proj-snacks', JSON.stringify(SNACK_SURVEY_SCHEMA), 8, 'Draft', '2026-09-10T09:00:00.000Z', '2026-09-12T09:00:00.000Z'],
+    ['survey-concept', 'Product Concept Survey', 'First reaction to the new product concept.', 'proj-concept', JSON.stringify(CONCEPT_SURVEY_SCHEMA), 7, 'Active', '2026-10-02T09:00:00.000Z', '2026-10-09T09:00:00.000Z'],
+    ['survey-usability', 'Website Journey Survey', 'Friction points in the purchase journey.', 'proj-usability', JSON.stringify(USABILITY_SURVEY_SCHEMA), 9, 'Completed', '2026-01-04T09:00:00.000Z', '2026-01-28T09:00:00.000Z'],
+    ['survey-diary', 'Holiday Shopping Diary', 'A short diary entry after a shopping trip.', 'proj-holiday', JSON.stringify(DIARY_SURVEY_SCHEMA), 6, 'Paused', '2025-11-10T09:00:00.000Z', '2026-01-05T09:00:00.000Z'],
+    ['survey-exit', 'Brand Tracker Exit Survey', 'Closing questions after the brand measure.', 'proj-brand', JSON.stringify(EXIT_SURVEY_SCHEMA), 4, 'Completed', '2026-03-20T09:00:00.000Z', '2026-03-31T09:00:00.000Z'],
   ];
   for (const row of surveys) {
     run(
@@ -335,6 +407,31 @@ export function seedDatabase(db: Sql): void {
        VALUES (?, 'survey-feedback', ?, 'proj-holiday', ?, 0, 'user-maya', ?)`,
       id,
       participantId,
+      JSON.stringify(answers),
+      submittedAt,
+    );
+  }
+
+  const extraResponses: Array<[string, string, string, string, Record<string, unknown>, string]> = [
+    ['resp-banking-1', 'survey-banking', 'gen-p-43', 'proj-banking', { loginEase: 'Easy', transferEase: 4, painPoint: 'The transfer confirmation took two screens.' }, '2026-08-18T10:00:00.000Z'],
+    ['resp-banking-2', 'survey-banking', 'gen-p-46', 'proj-banking', { loginEase: 'Difficult', transferEase: 2, painPoint: 'Face ID failed twice.' }, '2026-08-19T14:20:00.000Z'],
+    ['resp-banking-3', 'survey-banking', 'gen-p-49', 'proj-banking', { loginEase: 'Very easy', transferEase: 5 }, '2026-08-21T09:10:00.000Z'],
+    ['resp-concept-1', 'survey-concept', 'gen-p-8', 'proj-concept', { understood: 'Yes', interest: 8, conceptFeedback: 'The use case is clear and the price feels fair.' }, '2026-10-06T11:00:00.000Z'],
+    ['resp-concept-2', 'survey-concept', 'gen-p-11', 'proj-concept', { understood: 'No', interest: 4, conceptFeedback: 'I could not tell who the product is for.' }, '2026-10-07T16:30:00.000Z'],
+    ['resp-usability-1', 'survey-usability', 'gen-p-4', 'proj-usability', { foundProduct: 'Yes', checkoutEase: 3, friction: ['Basket', 'Checkout'], journeyNote: 'Delivery options appeared too late.' }, '2026-01-18T12:00:00.000Z'],
+    ['resp-usability-2', 'survey-usability', 'gen-p-9', 'proj-usability', { foundProduct: 'No', checkoutEase: 2, friction: ['Search'], journeyNote: 'Search ignored the colour I typed.' }, '2026-01-19T09:45:00.000Z'],
+    ['resp-diary-1', 'survey-diary', 'gen-p-2', 'proj-holiday', { tripDate: '2025-12-12', tripChannel: 'Online', tripSpend: 86, tripNote: 'Bought gifts after a voucher email.' }, '2025-12-13T18:00:00.000Z'],
+    ['resp-exit-1', 'survey-exit', 'gen-p-16', 'proj-brand', { rememberAd: 'Yes', trust: 4 }, '2026-03-28T10:15:00.000Z'],
+    ['resp-exit-2', 'survey-exit', 'gen-p-19', 'proj-brand', { rememberAd: 'No', trust: 3 }, '2026-03-29T15:40:00.000Z'],
+  ];
+  for (const [id, surveyId, participantId, projectId, answers, submittedAt] of extraResponses) {
+    run(
+      `INSERT INTO survey_responses (id, survey_id, participant_id, project_id, response_json, is_test, submitted_by, submitted_at)
+       VALUES (?, ?, ?, ?, ?, 0, 'user-maya', ?)`,
+      id,
+      surveyId,
+      participantId,
+      projectId,
       JSON.stringify(answers),
       submittedAt,
     );

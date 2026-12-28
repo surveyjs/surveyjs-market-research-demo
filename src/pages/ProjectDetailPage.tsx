@@ -1,14 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SendScreenerDialog } from '../components/screeners/SendScreenerDialog';
 import { PARTICIPANT_STATUSES, PARTICIPATION_METHODS, PARTICIPATION_STATUSES, PROJECT_STATUSES } from '../domain/constants';
-import { fieldworkLabel, recruitmentLabel } from '../domain/format';
+import { fieldworkLabel, formatDate, recruitmentLabel } from '../domain/format';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
 import { confirmSurveyAction } from '../survey/confirm';
 import { FilterFieldConfig, RecordColumn, RecordGrid, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
+import { SurveyRenderer } from '../survey/SurveyRenderer';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { canDesign, canWrite } from '../ui/access';
@@ -46,6 +47,24 @@ const STUDY_COLUMNS: RecordColumn[] = [
   { name: 'method', title: 'Method', minWidth: '8rem' },
 ];
 
+const PROJECT_OVERVIEW_SCHEMA = {
+  title: 'Overview',
+  showNavigationButtons: false,
+  pages: [
+    {
+      name: 'overview',
+      elements: [
+        { type: 'comment', name: 'objective', title: 'Objective', rows: 2 },
+        { type: 'comment', name: 'description', title: 'Description', rows: 2 },
+        { type: 'text', name: 'startDate', title: 'Fieldwork start' },
+        { type: 'text', name: 'endDate', title: 'Fieldwork end', startWithNewLine: false },
+        { type: 'comment', name: 'targetAudience', title: 'Target audience', rows: 2 },
+        { type: 'text', name: 'allowRepeat', title: 'Repeat visits' },
+      ],
+    },
+  ],
+};
+
 const PROJECT_TABS = [
   ['overview', 'Overview'],
   ['studies', 'Studies & Surveys'],
@@ -81,6 +100,20 @@ export function ProjectDetailPage({
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
   const project = data?.project;
+  const overviewData = useMemo(
+    () =>
+      project
+        ? {
+            objective: project.objective,
+            description: project.description,
+            startDate: formatDate(project.startDate),
+            endDate: formatDate(project.endDate),
+            targetAudience: project.targetAudience,
+            allowRepeat: project.allowRepeat ? 'Allowed' : 'One record per participant',
+          }
+        : undefined,
+    [project],
+  );
   useDocumentTitle(project?.name ?? 'Project');
 
   const changeStatus = (status: string) => {
@@ -194,19 +227,16 @@ export function ProjectDetailPage({
             <div className="col-lg-7">
               <section className="card app-card h-100">
                 <div className="card-body">
-                  <div className="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                    <h2 className="h5 mb-0">Overview</h2>
+                  <div className="project-overview">
+                    <SurveyRenderer
+                      id="project-overview"
+                      schema={PROJECT_OVERVIEW_SCHEMA}
+                      data={overviewData}
+                      readOnly
+                      readOnlyMode="view"
+                      showNavigation={false}
+                    />
                   </div>
-                  <p>{project.objective}</p>
-                  {project.description ? <p className="text-secondary">{project.description}</p> : null}
-                  <dl className="row mb-0">
-                    <dt className="col-sm-4">Fieldwork</dt>
-                    <dd className="col-sm-8">{fieldworkLabel(project)}</dd>
-                    <dt className="col-sm-4">Target audience</dt>
-                    <dd className="col-sm-8">{project.targetAudience}</dd>
-                    <dt className="col-sm-4">Repeat visits</dt>
-                    <dd className="col-sm-8">{project.allowRepeat ? 'Allowed' : 'One record per participant'}</dd>
-                  </dl>
                 </div>
               </section>
             </div>
