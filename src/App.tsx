@@ -16,6 +16,7 @@ import { authRepository } from './repositories/authRepository';
 import { formRepository } from './repositories/formRepository';
 import { researchRepository } from './repositories/researchRepository';
 import { CreatorDialog } from './survey/CreatorDialog';
+import { PopupModal } from 'survey-react-ui';
 import { CreatorState } from './types/creator';
 import { AuthUser } from './types/auth';
 
@@ -44,6 +45,7 @@ export default function App() {
 
   return (
     <AppShell user={currentUser} onLogout={currentUser ? handleLogout : undefined}>
+      <PopupModal />
       {!currentUser ? (
         <Routes>
           <Route path="/login" element={<LoginPage onLogin={(session, remember) => { authRepository.store(session, remember); setCurrentUser(session); navigate('/projects', { replace: true }); }} />} />
@@ -83,7 +85,7 @@ export default function App() {
           }}
         />
       ) : null}
-      <div className="toast-container position-fixed bottom-0 end-0 p-3">
+      <div className="toast-container app-toast position-fixed end-0 px-3">
         <div className={`toast ${toast.visible ? 'show' : ''}`} role="status" aria-live="polite">
           <div className="toast-body">{toast.message}</div>
         </div>

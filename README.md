@@ -1,6 +1,6 @@
 # Acme Research
 
-A market research operations demo. SurveyJS Form Library renders the working forms. SurveyJS Creator edits those forms, surveys, and screeners. Projects, participants, participation, responses, and incentives are stored in SQLite through a small Express API.
+A market research operations demo. SurveyJS Form Library renders the working forms and record lists. SurveyJS Creator edits those forms, surveys, and screeners. Projects, participants, participation, responses, and incentives are stored in SQLite through a small Express API.
 
 ## Appearance
 
@@ -38,7 +38,8 @@ Maya Collins can manage projects, participants, surveys, screeners, incentives, 
 
 ## What you can do
 
-- Search participants by surname, participant ID, or email. An empty search lists the directory. `Thompson` returns Emma Thompson (`P-10481`).
+- Search participants by name, participant ID, email, phone, or last activity, and filter by status or segment. An empty search lists the directory. `Thompson` returns Emma Thompson (`P-10481`).
+- Browse projects, surveys, screeners, and incentives in sortable grids with search and filters.
 - Register and edit participants. A duplicate email or participant ID is rejected.
 - Open a profile with contact details, study participation, screening history, and notes.
 - Add a participation record. The same participant cannot join a project twice unless that project allows repeat participation.

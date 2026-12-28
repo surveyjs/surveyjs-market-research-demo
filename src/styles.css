@@ -29,15 +29,6 @@ body {
   font-weight: 500;
 }
 
-.project-status-nav .nav-link {
-  display: inline-flex;
-  align-items: center;
-}
-
-.project-status-nav .nav-link.active .badge {
-  color: var(--bs-primary);
-}
-
 .app-card {
   box-shadow: var(--bs-box-shadow-sm);
 }
@@ -156,6 +147,11 @@ body {
   min-width: 16rem;
 }
 
+/* Keeps the toast above the demo dock in the same corner. */
+.app-toast {
+  bottom: 92px;
+}
+
 .demo-dock {
   position: fixed;
   right: 1rem;
@@ -213,164 +209,21 @@ body {
   }
 }
 
-#participant-search {
-  container-type: inline-size;
-  --search-inset: 1rem;
+.record-grid .sd-root-modern.sjs-theme-overrides {
+  --sjs2-layout-component-page-content-area-padding-horizontal: 1rem;
+  --sjs2-layout-component-survey-box-padding-top: 1rem;
+  --sjs2-layout-component-survey-box-padding-bottom: 1rem;
+  --sjs2-layout-component-survey-box-gap-vertical: 1rem;
 }
 
-#participant-search .sd-root-modern.sjs-theme-overrides {
-  --sjs2-layout-component-survey-box-padding-top: var(--search-inset);
-  --sjs2-layout-component-survey-box-padding-bottom: var(--search-inset);
-  --sjs2-layout-component-survey-box-gap-vertical: var(--search-inset);
-  --sjs2-layout-component-survey-header-gap-vertical: 0.5rem;
-  --sjs2-layout-component-survey-header-padding-horizontal: var(--search-inset);
-  --sjs2-layout-component-page-box-gap-vertical: 0;
+.card-body .record-grid .sd-root-modern.sjs-theme-overrides,
+.modal-body .record-grid .sd-root-modern.sjs-theme-overrides {
   --sjs2-layout-component-page-content-area-padding-horizontal: 0;
-  --sjs2-layout-component-page-content-area-gap-horizontal: var(--search-inset);
-  --sjs2-layout-component-page-content-area-gap-vertical: var(--search-inset);
-  --sjs2-layout-component-survey-footer-padding-horizontal: 0;
-  --sjs2-layout-component-survey-footer-padding-top: 0;
-  --sjs2-layout-component-survey-footer-padding-bottom: 0;
-  --sjs2-layout-component-question-header-padding-bottom: 0;
-  --sjs2-layout-component-question-box-gap-vertical: 0.5rem;
-  --sjs2-typography-font-size-component-survey-header-title: 1.25rem;
-  --sjs2-typography-line-height-component-survey-header-title: 2rem;
+  --sjs2-layout-component-survey-box-padding-top: 0;
+  --sjs2-layout-component-survey-box-padding-bottom: 0;
 }
 
-#participant-search .sd-container-modern {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-#participant-search .sd-container-modern > .sv-components-row,
-#participant-search .sd-container-modern > .search-footer-actions {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-#participant-search .sd-container-modern > .sv-components-row {
-  border-top: 1px solid var(--bs-border-color);
-}
-
-#participant-search .sd-header__text {
-  gap: 0.5rem;
-}
-
-#participant-search .sd-container-modern > .sd-container-modern__title {
-  box-shadow: none;
-  background: transparent;
-  min-width: 0;
-  padding-block: 0.5rem;
-}
-
-#participant-search .search-header-actions,
-#participant-search .search-footer-actions {
-  box-sizing: border-box;
-  width: 100%;
-  gap: 0.5rem;
-  padding-inline: var(--search-inset);
-}
-
-#participant-search .search-header-actions {
-  align-self: center;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  padding-bottom: var(--search-inset);
-  overflow: visible;
-}
-
-#participant-search .search-footer-actions {
-  grid-column: 1 / -1;
-  flex-direction: column;
-  align-items: stretch;
-  padding-top: 1.5rem;
-  padding-bottom: var(--search-inset);
-}
-
-#participant-search .search-header-actions .sd-action,
-#participant-search .search-footer-actions .sd-action {
-  box-sizing: border-box;
-  width: 100% !important;
-}
-
-#participant-search .sd-body,
-#participant-search .sd-page {
-  padding: 0;
-}
-
-#participant-search .sd-body {
-  padding-inline: var(--search-inset);
-  padding-top: 0.5rem;
-}
-
-#participant-search .sd-row.sd-page__row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--search-inset);
-  align-items: end;
-  width: 100%;
-  margin: 0;
-}
-
-#participant-search .sd-element-wrapper,
-#participant-search .sd-row__question {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  flex: none !important;
-  margin: 0;
-  padding: 0 !important;
-}
-
-@media (min-width: 600px) {
-  #participant-search .sd-container-modern {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  #participant-search .search-header-actions {
-    width: max-content;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    padding-block: 0.5rem;
-  }
-
-  #participant-search .search-footer-actions {
-    flex-direction: row;
-    justify-content: flex-start;
-  }
-
-  #participant-search .search-header-actions .sd-action,
-  #participant-search .search-footer-actions .sd-action {
-    width: auto !important;
-  }
-}
-
-@media (min-width: 900px) {
-  #participant-search {
-    --search-inset: 1.5rem;
-  }
-
-  #participant-search .search-header-actions {
-    justify-content: flex-end;
-  }
-}
-
-@container (width < 40rem) {
-  #participant-search .sd-row.sd-page__row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.record-grid .sd-element--with-frame,
-.record-grid .sd-question {
-  padding: 0;
-  box-shadow: none;
-}
-
-.record-grid .sd-question__header,
-.record-grid .sd-question__content {
+.record-grid [data-name='rows'] .sd-question__content {
   padding: 0;
 }
 
@@ -378,27 +231,34 @@ body {
   overflow-x: auto;
 }
 
-.record-grid .sd-table__cell input,
-.record-grid .sd-table__cell .sd-text,
-.record-grid .sd-table__cell .form-control {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+.record-grid .record-grid__link-cell {
+  text-align: start;
+}
+
+.record-grid .record-grid__link-cell a {
+  display: inline-block;
+}
+
+.record-grid .sd-table__header-sort-title,
+.record-grid .sd-table__header-sort-title .sv-string-viewer {
+  flex: 0 0 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  word-break: normal;
+}
+
+/* The matrix row-title column stays in the table so data cells stay under their headers. */
+.record-grid .sd-table__cell--row-text,
+.record-grid .sd-table__cell--header.sd-table__cell--empty:not(.sd-table__cell--action) {
+  width: 0;
+  min-width: 0;
+  max-width: 0;
   padding: 0;
-  min-height: 0;
-  height: auto;
-  pointer-events: none;
-  color: inherit;
-}
-
-.record-grid .sd-pager {
-  padding: 0.5rem 0.75rem 0.75rem;
-}
-
-@media (min-width: 600px) {
-  :root[data-survey-outlines='true'] #participant-search .search-header-actions {
-    margin-inline-end: 12.5rem;
-  }
+  border: 0;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 :root[data-survey-outlines='true'] [data-survey-component]::after {

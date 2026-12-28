@@ -32,19 +32,6 @@ export function StatusBadge({ value }: { value: string }) {
   return <span className={`badge rounded-pill text-nowrap flex-shrink-0 ${TONES[value] ?? 'text-bg-secondary'}`}>{value}</span>;
 }
 
-export function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) => {
-    const map: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-    return map[char] ?? char;
-  });
-}
-
-export function linkHtml(href: string, label: string, secondary?: string) {
-  const link = `<a href="${escapeHtml(href)}">${escapeHtml(label || '—')}</a>`;
-  if (!secondary) return link;
-  return `${link}<div class="small text-secondary">${escapeHtml(secondary)}</div>`;
-}
-
 export function PageHeader({
   title,
   description,
@@ -78,41 +65,6 @@ export function PageState({ loading, error, children }: { loading: boolean; erro
   }
   if (error) return <div className="alert alert-danger">{error}</div>;
   return <>{children}</>;
-}
-
-export function ConfirmDialog({
-  title,
-  body,
-  confirmLabel,
-  tone = 'primary',
-  busy = false,
-  error = '',
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  body: string;
-  confirmLabel: string;
-  tone?: 'primary' | 'danger';
-  busy?: boolean;
-  error?: string;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Modal title={title} onClose={onClose} size="sm">
-      <p className="mb-3">{body}</p>
-      {error ? <div className="alert alert-danger">{error}</div> : null}
-      <div className="d-flex justify-content-end gap-2">
-        <button type="button" className="btn btn-outline-secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </button>
-        <button type="button" className={`btn btn-${tone}`} onClick={onConfirm} disabled={busy}>
-          {busy ? 'Please wait' : confirmLabel}
-        </button>
-      </div>
-    </Modal>
-  );
 }
 
 export function EmptyState({ children }: { children: React.ReactNode }) {

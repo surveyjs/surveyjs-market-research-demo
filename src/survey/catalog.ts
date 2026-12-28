@@ -91,41 +91,6 @@ export const FORM_DEFINITIONS: FormDefinition[] = [
     },
   },
   {
-    id: 'participant-search',
-    name: 'Participant search',
-    description: 'Search by name, participant ID, or email.',
-    formType: 'search',
-    schema: {
-      ...base,
-      title: 'Find a participant',
-      completeText: 'Search',
-      pages: [
-        {
-          name: 'search',
-          elements: [
-            { type: 'text', name: 'surname', title: 'Name', placeholder: 'Thompson', minWidth: '12rem' },
-            {
-              type: 'text',
-              name: 'participantId',
-              title: 'Participant ID',
-              placeholder: 'P-10481',
-              startWithNewLine: false,
-              minWidth: '12rem',
-            },
-            {
-              type: 'text',
-              name: 'email',
-              title: 'Email',
-              placeholder: 'emma.thompson@example.com',
-              startWithNewLine: false,
-              minWidth: '12rem',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
     id: 'participant',
     name: 'Participant',
     description: 'Register or edit a research participant.',

@@ -36,6 +36,7 @@ export interface ParticipantSummary {
   lastName: string;
   fullName: string;
   email: string;
+  phone: string;
   status: string;
   segment: string;
   city: string;
@@ -50,7 +51,6 @@ export interface ParticipantSummary {
 export interface Participant extends ParticipantSummary {
   dateOfBirth: string;
   ageBand: string;
-  phone: string;
   occupation: string;
   preferredDevice: string;
   shoppingFrequency: string;

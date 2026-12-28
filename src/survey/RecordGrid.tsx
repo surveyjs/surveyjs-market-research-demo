@@ -1,141 +1,255 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Model } from 'survey-core';
+import { Model, Question, QuestionFilterModel, QuestionMatrixDropdownModel } from 'survey-core';
 import { Survey } from 'survey-react-ui';
+import { formatDate } from '../domain/format';
 import { demoTools } from '../theme/demoTools';
 
 export type RecordColumn = {
   name: string;
   title: string;
-  kind?: 'text' | 'html' | 'link' | 'action';
-  actionVariant?: 'primary' | 'secondary';
+  /** A choices list makes the column a dropdown, so the filter offers those values. */
+  choices?: readonly string[];
+  inputType?: 'number' | 'date';
   minWidth?: string;
+  /** Hidden columns stay available to the filter. */
+  hidden?: boolean;
+  /** Text shown in the cell. Sorting and filtering use the stored value. */
+  format?: (value: unknown, cells: Record<string, unknown>) => string;
 };
 
-export type RecordRow = Record<string, string>;
+export type RecordLink = { href?: string; detail?: string };
+
+export type RecordRow = {
+  id: string;
+  cells: Record<string, unknown>;
+  links?: Record<string, RecordLink>;
+};
+
+export type RecordAction = {
+  id: string;
+  title: string;
+  ariaLabel?: string;
+  run: () => void;
+};
+
+export type FilterFieldConfig = {
+  name: string;
+  title?: string;
+  showInQuickFilters?: boolean;
+};
 
 const PAGE_SIZE = 10;
 
+/** Distinct non-empty values, for a dropdown column whose options come from the records. */
+export function recordChoices(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+/** ISO date part, so date columns sort and filter as dates. */
+export function recordDate(value: string): string {
+  return value ? value.slice(0, 10) : '';
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+}
+
+function applyRows(matrix: QuestionMatrixDropdownModel, rows: RecordRow[]) {
+  const ids = rows.map((row) => row.id);
+  if (!sameJson(matrix.rows.map((row) => row.value), ids)) matrix.rows = ids;
+  const value: Record<string, unknown> = {};
+  rows.forEach((row) => {
+    value[row.id] = row.cells;
+  });
+  if (!sameJson(matrix.value, value)) matrix.value = value;
+}
+
 export function RecordGrid({
+  id,
   columns,
   rows,
   pageSize = PAGE_SIZE,
-  onAction,
+  searchFields,
+  filterFields,
+  searchPlaceholder,
+  sortBy,
+  getActions,
 }: {
+  id: string;
   columns: RecordColumn[];
   rows: RecordRow[];
   pageSize?: number;
-  onAction?: (column: string, row: RecordRow) => void;
+  searchFields?: string[];
+  filterFields?: FilterFieldConfig[];
+  searchPlaceholder?: string;
+  sortBy?: string;
+  getActions?: (id: string) => RecordAction[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const onActionRef = useRef(onAction);
-  const rowsRef = useRef(rows);
-  onActionRef.current = onAction;
-  rowsRef.current = rows;
+  const latest = useRef({ columns, rows, getActions });
+  latest.current = { columns, rows, getActions };
 
-  const signature = JSON.stringify({ columns, rows, pageSize });
+  const schemaKey = JSON.stringify({
+    showTitle: false,
+    showNavigationButtons: 'none',
+    questionErrorLocation: 'bottom',
+    showQuestionNumbers: 'off',
+    showCompletePage: false,
+    widthMode: 'responsive',
+    pages: [
+      {
+        name: 'grid',
+        elements: [
+          ...(searchFields?.length
+            ? [
+                {
+                  type: 'filter',
+                  name: 'recordFilter',
+                  titleLocation: 'hidden',
+                  targetQuestion: 'rows',
+                  showPresets: false,
+                  showSearchBar: true,
+                  showQuickFilters: true,
+                  showAllFiltersButton: true,
+                  searchFields,
+                  searchPlaceholder,
+                  ...(filterFields ? { fields: filterFields } : {}),
+                },
+              ]
+            : []),
+          {
+            type: 'matrixdropdown',
+            name: 'rows',
+            titleLocation: 'hidden',
+            cellType: 'text',
+            readOnly: true,
+            readOnlyMode: 'view',
+            displayMode: 'table',
+            allowSort: true,
+            pageSize,
+            ...(sortBy ? { sortCriteria: [{ field: sortBy, direction: 'asc' }] } : {}),
+            columns: columns.map((column) => ({
+              name: column.name,
+              title: column.title,
+              cellType: column.choices ? 'dropdown' : 'text',
+              readOnly: true,
+              minWidth: column.minWidth ?? '6rem',
+              ...(column.choices ? { choices: [...column.choices] } : {}),
+              ...(column.inputType ? { inputType: column.inputType } : {}),
+              ...(column.hidden ? { visible: false } : {}),
+            })),
+          },
+        ],
+      },
+    ],
+  });
+
   const model = useMemo(() => {
-    const kinds = new Map(columns.map((column) => [column.name, column.kind ?? 'text']));
-    const variants = new Map(columns.map((column) => [column.name, column.actionVariant ?? 'primary']));
-    const hidden = columns
-      .filter((column) => column.kind === 'link')
-      .map((column) => ({ name: `${column.name}Href`, visible: false }));
-    const survey = new Model({
-      showQuestionNumbers: 'off',
-      showNavigationButtons: false,
-      showTitle: false,
-      showCompletePage: false,
-      widthMode: 'responsive',
-      readOnly: true,
-      readOnlyMode: 'view',
-      pages: [
-        {
-          name: 'grid',
-          elements: [
-            {
-              type: 'matrixdynamic',
-              name: 'rows',
-              titleLocation: 'hidden',
-              cellType: 'text',
-              displayMode: 'table',
-              allowAddRows: false,
-              allowRemoveRows: false,
-              allowRowsDragAndDrop: false,
-              rowCount: 0,
-              pageSize,
-              columns: [
-                { name: 'id', visible: false },
-                ...columns.map((column) => ({
-                  name: column.name,
-                  title: column.title,
-                  minWidth: column.minWidth ?? '6rem',
-                })),
-                ...hidden,
-              ],
-            },
-          ],
-        },
-      ],
+    const survey = new Model(JSON.parse(schemaKey));
+    survey.elementIdPrefix = `${id}-`;
+    survey.autoFocusFirstQuestion = false;
+    survey.showCompleteButton = false;
+    survey.onCompleting.add((_, options) => {
+      options.allow = false;
     });
-    const matrix = survey.getQuestionByName('rows');
-    if (matrix) matrix.value = rows;
-    survey.onAfterRenderMatrixCell.add((_sender, options) => {
-      const column = options.column;
-      const columnName = column && 'name' in column ? column.name : undefined;
-      const kind = columnName ? kinds.get(columnName) : undefined;
-      if (!columnName || !kind || kind === 'text') return;
-      const rowValue = (options.row?.value ?? {}) as Record<string, unknown>;
-      const host = options.htmlElement;
-      host.replaceChildren();
-      if (kind === 'html') {
-        const block = document.createElement('div');
-        block.innerHTML = String(rowValue[columnName] ?? '');
-        host.append(block);
-        return;
+    const findRow = (rowId: string) => latest.current.rows.find((row) => row.id === rowId);
+
+    survey.onGetQuestionDisplayValue.add((_, options) => {
+      const question = options.question as Question & { data?: { rowName?: string } };
+      const rowId = question.data?.rowName;
+      if (!rowId) return;
+      const column = latest.current.columns.find((item) => item.name === question.name);
+      if (!column) return;
+      const value = question.value;
+      const empty = value === undefined || value === null || value === '';
+      if (column.format) {
+        options.displayValue = column.format(value, findRow(rowId)?.cells ?? {});
+      } else if (empty) {
+        options.displayValue = '—';
+      } else if (column.inputType === 'date') {
+        options.displayValue = formatDate(String(value));
       }
-      if (kind === 'link') {
-        const href = String(rowValue[`${columnName}Href`] ?? '');
-        const label = String(rowValue[columnName] || '—');
-        if (!href) {
-          host.textContent = label;
-          return;
-        }
+    });
+
+    survey.onAfterRenderMatrixCell.add((_, options) => {
+      const column = options.column;
+      const name = column && 'name' in column ? column.name : undefined;
+      const row = findRow(options.row.rowName);
+      const link = name && row ? row.links?.[name] : undefined;
+      if (!name || !row || !link) return;
+      const label = String(row.cells[name] || '—');
+      const host = options.htmlElement;
+      host.classList.add('record-grid__link-cell');
+      host.replaceChildren();
+      if (link.href) {
         const anchor = document.createElement('a');
-        anchor.href = href;
+        anchor.href = link.href;
         anchor.textContent = label;
         host.append(anchor);
-        return;
+      } else {
+        host.append(label);
       }
-      const label = String(rowValue[columnName] ?? '');
-      if (!label) return;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `btn btn-sm btn-outline-${variants.get(columnName) ?? 'primary'}`;
-      button.textContent = label;
-      button.dataset.gridAction = columnName;
-      button.dataset.rowId = String(rowValue.id ?? '');
-      host.append(button);
+      if (link.detail) {
+        const detail = document.createElement('div');
+        detail.className = 'small text-body-secondary';
+        detail.textContent = link.detail;
+        host.append(detail);
+      }
     });
+
+    survey.onGetMatrixRowActions.add((_, options) => {
+      if (options.question.name !== 'rows') return;
+      const rowId = options.row.rowName;
+      const planned = latest.current.getActions?.(rowId) ?? [];
+      if (planned.some((item) => options.actions.some((existing) => existing.id === item.id))) return;
+      planned.forEach((item) => {
+        options.actions.push({
+          id: item.id,
+          title: item.title,
+          ariaLabel: item.ariaLabel,
+          location: 'end',
+          showTitle: true,
+          disableShrink: true,
+          disableHide: true,
+          appearance: { style: 'brand', mode: 'tertiary', size: 'small' },
+          action: () => latest.current.getActions?.(rowId).find((action) => action.id === item.id)?.run(),
+        });
+      });
+    });
+
+    const filter = survey.getQuestionByName('recordFilter') as QuestionFilterModel | null;
+    if (filter && filterFields) {
+      // The Filter control only searches its own fields. Let searchFields also name target fields
+      // left out of filterFields, so a search-only field stays out of the All Filters dialog.
+      const searchOnly = (searchFields ?? []).filter((name) => !filterFields.some((field) => field.name === name));
+      if (searchOnly.length) {
+        const getSearchFields = filter.getSearchFields.bind(filter);
+        filter.getSearchFields = () => [
+          ...getSearchFields(),
+          ...searchOnly.map((name) => filter.findTargetFilterField(name)).filter(Boolean),
+        ];
+      }
+    }
+
+    const matrix = survey.getQuestionByName('rows') as QuestionMatrixDropdownModel;
+    matrix.blockAnimations();
+    applyRows(matrix, latest.current.rows);
     return survey;
-    // The grid model is rebuilt only when the rows or columns change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
+  }, [schemaKey, id]);
+
+  useEffect(() => {
+    applyRows(model.getQuestionByName('rows') as QuestionMatrixDropdownModel, rows);
+  }, [model, rows]);
 
   useEffect(() => {
     if (hostRef.current) demoTools.mark(hostRef.current);
   }, []);
 
-  const openRow = (event: React.MouseEvent<HTMLDivElement>) => {
+  const openLink = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const button = target.closest('button[data-grid-action]');
-    if (button instanceof HTMLButtonElement) {
-      event.preventDefault();
-      const row = rowsRef.current.find((item) => item.id === button.dataset.rowId);
-      if (row && button.dataset.gridAction) onActionRef.current?.(button.dataset.gridAction, row);
-      return;
-    }
     const anchor = target.closest('a[href]');
     if (!(anchor instanceof HTMLAnchorElement)) return;
     const href = anchor.getAttribute('href') ?? '';
@@ -145,7 +259,7 @@ export function RecordGrid({
   };
 
   return (
-    <div ref={hostRef} className="survey-host record-grid" onClick={openRow}>
+    <div id={id} ref={hostRef} className="survey-host record-grid" onClick={openLink}>
       <Survey model={model} />
     </div>
   );

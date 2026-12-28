@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { RULE_OPERATORS, SCREENER_STATUSES } from '../domain/constants';
-import { formatDate } from '../domain/format';
 import { questionNames } from '../domain/questions';
 import { QualificationRule } from '../domain/qualify';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
-import { RecordGrid } from '../survey/RecordGrid';
+import { FilterFieldConfig, RecordColumn, RecordGrid, RecordRow, recordChoices, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
@@ -15,7 +14,16 @@ import { canDesign } from '../ui/access';
 import { EmptyState, Modal, PageHeader, PageState, useAsync, useDocumentTitle } from '../ui/components';
 
 const PAGE_SIZE = 5;
-type ScreenerView = 'all' | (typeof SCREENER_STATUSES)[number];
+const SEARCH_FIELDS = ['name', 'description'];
+const FILTER_FIELDS: FilterFieldConfig[] = [
+  { name: 'status' },
+  { name: 'project' },
+  { name: 'updated' },
+  { name: 'screened', showInQuickFilters: false },
+  { name: 'eligible', showInQuickFilters: false },
+  { name: 'disqualified', showInQuickFilters: false },
+  { name: 'rate', title: 'Eligibility (%)', showInQuickFilters: false },
+];
 
 const OPERATOR_LABEL: Record<string, string> = {
   eq: 'Equals',
@@ -37,41 +45,46 @@ export function ScreenersPage({
 }) {
   useDocumentTitle('Screeners');
   const { data, error, loading, reload } = useAsync(() => researchRepository.screeners(), []);
-  const [query, setQuery] = useState('');
-  const [view, setView] = useState<ScreenerView>('all');
   const [creating, setCreating] = useState(false);
   const designing = canDesign(user.role);
-  const screeners = data ?? [];
-  const counts = useMemo(() => {
-    return {
-      all: screeners.length,
-      ...Object.fromEntries(SCREENER_STATUSES.map((status) => [status, screeners.filter((item) => item.status === status).length])),
-    } as Record<ScreenerView, number>;
-  }, [screeners]);
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return screeners
-      .filter((screener) => {
-        const inView = view === 'all' || screener.status === view;
-        const haystack = `${screener.name} ${screener.projectName} ${screener.description}`.toLowerCase();
-        return inView && (!needle || haystack.includes(needle));
-      })
-      .map((screener) => {
-        const rate = screener.responseCount ? Math.round((screener.eligibleCount / screener.responseCount) * 100) : 0;
-        return {
-          id: screener.id,
+  const columns = useMemo<RecordColumn[]>(
+    () => [
+      { name: 'name', title: 'Screener', minWidth: '12rem' },
+      { name: 'description', title: 'Description', hidden: true },
+      { name: 'project', title: 'Project', choices: recordChoices((data ?? []).map((screener) => screener.projectName)), minWidth: '10rem' },
+      { name: 'status', title: 'Status', choices: SCREENER_STATUSES, minWidth: '8rem' },
+      { name: 'screened', title: 'Screened', inputType: 'number' },
+      { name: 'eligible', title: 'Eligible', inputType: 'number' },
+      { name: 'disqualified', title: 'Disqualified', inputType: 'number', minWidth: '7rem' },
+      {
+        name: 'rate',
+        title: 'Eligibility',
+        inputType: 'number',
+        format: (value) => (typeof value === 'number' ? `${value}%` : '—'),
+      },
+      { name: 'updated', title: 'Updated', inputType: 'date', minWidth: '8rem' },
+    ],
+    [data],
+  );
+  const rows = useMemo<RecordRow[]>(
+    () =>
+      (data ?? []).map((screener) => ({
+        id: screener.id,
+        cells: {
           name: screener.name,
-          nameHref: `/screeners/${screener.id}`,
-          project: screener.projectName || '—',
+          description: screener.description,
+          project: screener.projectName,
           status: screener.status,
-          screened: String(screener.responseCount),
-          eligible: String(screener.eligibleCount),
-          disqualified: String(screener.disqualifiedCount),
-          rate: screener.responseCount ? `${rate}%` : '—',
-          updated: formatDate(screener.updatedAt),
-        };
-      });
-  }, [screeners, query, view]);
+          screened: screener.responseCount,
+          eligible: screener.eligibleCount,
+          disqualified: screener.disqualifiedCount,
+          rate: screener.responseCount ? Math.round((screener.eligibleCount / screener.responseCount) * 100) : undefined,
+          updated: recordDate(screener.updatedAt),
+        },
+        links: { name: { href: `/screeners/${screener.id}` } },
+      })),
+    [data],
+  );
 
   return (
     <>
@@ -86,58 +99,19 @@ export function ScreenersPage({
           ) : null
         }
       />
-      <div className="nav nav-pills project-status-nav flex-wrap gap-2 mb-3" role="tablist" aria-label="Screener status">
-        {([{ id: 'all' as const, label: 'All' }, ...SCREENER_STATUSES.map((status) => ({ id: status, label: status }))]).map((item) => (
-          <button key={item.id} type="button" className={`nav-link ${view === item.id ? 'active' : ''}`} aria-selected={view === item.id} onClick={() => setView(item.id)}>
-            {item.label}
-            <span className="badge rounded-pill ms-2 text-bg-light">{counts[item.id] ?? 0}</span>
-          </button>
-        ))}
-      </div>
-      <div className="row g-2 align-items-end mb-3">
-        <div className="col-md-8 col-lg-6">
-          <label className="form-label" htmlFor="screener-search">
-            Search
-          </label>
-          <input
-            id="screener-search"
-            className="form-control"
-            value={query}
-            placeholder="Screener name, project, or description"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        {query ? (
-          <div className="col-sm-4 col-lg-2">
-            <button type="button" className="btn btn-outline-secondary w-100" onClick={() => setQuery('')}>
-              Clear search
-            </button>
-          </div>
-        ) : null}
-      </div>
       <PageState loading={loading} error={error}>
-        <p className="text-secondary mb-2">
-          {rows.length} {rows.length === 1 ? 'screener' : 'screeners'}
-        </p>
         {rows.length === 0 ? (
-          <EmptyState>
-            {screeners.length === 0 ? 'No screeners yet.' : view === 'Archived' ? 'No archived screeners.' : 'No screeners match this search.'}
-          </EmptyState>
+          <EmptyState>No screeners yet.</EmptyState>
         ) : (
           <div className="card app-card">
             <RecordGrid
+              id="records-screeners"
               pageSize={PAGE_SIZE}
-              columns={[
-                { name: 'name', title: 'Screener', kind: 'link', minWidth: '12rem' },
-                { name: 'project', title: 'Project', minWidth: '10rem' },
-                { name: 'status', title: 'Status', minWidth: '8rem' },
-                { name: 'screened', title: 'Screened', minWidth: '6rem' },
-                { name: 'eligible', title: 'Eligible', minWidth: '6rem' },
-                { name: 'disqualified', title: 'Disqualified', minWidth: '7rem' },
-                { name: 'rate', title: 'Eligibility', minWidth: '6rem' },
-                { name: 'updated', title: 'Updated', minWidth: '8rem' },
-              ]}
+              columns={columns}
               rows={rows}
+              searchFields={SEARCH_FIELDS}
+              filterFields={FILTER_FIELDS}
+              searchPlaceholder="Screener name or description"
             />
           </div>
         )}

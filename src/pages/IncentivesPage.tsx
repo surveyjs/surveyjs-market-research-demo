@@ -1,15 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { INCENTIVE_STATUSES } from '../domain/constants';
-import { formatDate, formatMoney } from '../domain/format';
+import { INCENTIVE_STATUSES, INCENTIVE_TYPES } from '../domain/constants';
+import { formatMoney } from '../domain/format';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
-import { RecordGrid } from '../survey/RecordGrid';
+import { FilterFieldConfig, RecordColumn, RecordGrid, RecordRow, recordChoices, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
-import { Incentive, Project } from '../types/research';
+import { Incentive } from '../types/research';
 import { canDesign, canWrite } from '../ui/access';
-import { EmptyState, PageHeader, PageState, linkHtml, useAsync, useDocumentTitle } from '../ui/components';
+import { EmptyState, PageHeader, PageState, useAsync, useDocumentTitle } from '../ui/components';
+
+const SEARCH_FIELDS = ['participant', 'participantId', 'description'];
+const FILTER_FIELDS: FilterFieldConfig[] = [
+  { name: 'status' },
+  { name: 'project' },
+  { name: 'type' },
+  { name: 'amount', title: 'Amount (£)', showInQuickFilters: false },
+  { name: 'updated', showInQuickFilters: false },
+];
 
 export function IncentivesPage({
   user,
@@ -21,30 +30,48 @@ export function IncentivesPage({
   showToast: (message: string) => void;
 }) {
   useDocumentTitle('Incentives');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
-  const [projectId, setProjectId] = useState('');
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Incentive | null>(null);
-  const projects = useAsync(() => researchRepository.projects(), []);
   const { data, error, loading, reload } = useAsync(() => researchRepository.incentives({}), []);
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
   const incentives = data ?? [];
-  const counts = useMemo(() => {
-    return {
-      all: incentives.length,
-      ...Object.fromEntries(INCENTIVE_STATUSES.map((item) => [item, incentives.filter((entry) => entry.status === item).length])),
-    } as Record<string, number>;
-  }, [incentives]);
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return incentives.filter((item) => {
-      const haystack = `${item.participantName} ${item.projectName} ${item.description} ${item.incentiveType}`.toLowerCase();
-      return (!status || item.status === status) && (!projectId || item.projectId === projectId) && (!needle || haystack.includes(needle));
-    });
-  }, [incentives, query, status, projectId]);
+  const count = (status: string) => incentives.filter((item) => item.status === status).length;
   const budget = incentives.filter((item) => item.status !== 'Cancelled').reduce((sum, item) => sum + item.amount, 0);
+  const columns = useMemo<RecordColumn[]>(
+    () => [
+      { name: 'participant', title: 'Participant', minWidth: '10rem' },
+      { name: 'participantId', title: 'Participant ID', hidden: true },
+      { name: 'project', title: 'Project', choices: recordChoices((data ?? []).map((item) => item.projectName)), minWidth: '12rem' },
+      { name: 'description', title: 'Description', hidden: true },
+      { name: 'type', title: 'Type', choices: INCENTIVE_TYPES, minWidth: '7rem' },
+      { name: 'amount', title: 'Amount', inputType: 'number', format: (value) => formatMoney(Number(value ?? 0)) },
+      { name: 'status', title: 'Status', choices: INCENTIVE_STATUSES, minWidth: '8rem' },
+      { name: 'updated', title: 'Updated', inputType: 'date', minWidth: '8rem' },
+    ],
+    [data],
+  );
+  const rows = useMemo<RecordRow[]>(
+    () =>
+      (data ?? []).map((item) => ({
+        id: item.id,
+        cells: {
+          participant: item.participantName,
+          participantId: item.participantCode,
+          project: item.projectName,
+          description: item.description,
+          type: item.incentiveType,
+          amount: item.amount,
+          status: item.status,
+          updated: recordDate(item.updatedAt),
+        },
+        links: {
+          participant: { href: `/participants/${item.participantId}`, detail: item.participantCode },
+          project: { href: `/projects/${item.projectId}`, detail: item.description },
+        },
+      })),
+    [data],
+  );
 
   return (
     <>
@@ -62,8 +89,8 @@ export function IncentivesPage({
       <div className="row g-3 mb-3">
         {[
           ['Records', String(incentives.length)],
-          ['Pending', String(counts.Pending ?? 0)],
-          ['Distributed', String(counts.Distributed ?? 0)],
+          ['Pending', String(count('Pending'))],
+          ['Distributed', String(count('Distributed'))],
           ['Budget', formatMoney(budget)],
         ].map(([label, value]) => (
           <div className="col-6 col-lg-3" key={label}>
@@ -76,68 +103,27 @@ export function IncentivesPage({
           </div>
         ))}
       </div>
-      <div className="nav nav-pills project-status-nav flex-wrap gap-2 mb-3" role="tablist" aria-label="Incentive status">
-        <button type="button" className={`nav-link ${status === '' ? 'active' : ''}`} aria-selected={status === ''} onClick={() => setStatus('')}>
-          All
-          <span className="badge rounded-pill ms-2 text-bg-light">{counts.all ?? 0}</span>
-        </button>
-        {INCENTIVE_STATUSES.map((item) => (
-          <button key={item} type="button" className={`nav-link ${status === item ? 'active' : ''}`} aria-selected={status === item} onClick={() => setStatus(item)}>
-            {item}
-            <span className="badge rounded-pill ms-2 text-bg-light">{counts[item] ?? 0}</span>
-          </button>
-        ))}
-      </div>
-      <div className="row g-3 mb-3">
-        <div className="col-md-4">
-          <label className="form-label" htmlFor="incentive-search">
-            Search
-          </label>
-          <input id="incentive-search" className="form-control" value={query} placeholder="Participant, project, or description" onChange={(event) => setQuery(event.target.value)} />
-        </div>
-        <div className="col-md-4">
-          <label className="form-label" htmlFor="incentive-project">
-            Project
-          </label>
-          <select id="incentive-project" className="form-select" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-            <option value="">All projects</option>
-            {projects.data?.map((project: Project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
       <PageState loading={loading} error={error}>
-        {visible.length === 0 ? (
-          <EmptyState>{incentives.length === 0 ? 'No incentives yet.' : 'No incentives match these filters.'}</EmptyState>
+        {rows.length === 0 ? (
+          <EmptyState>No incentives yet.</EmptyState>
         ) : (
           <div className="card app-card">
             <RecordGrid
-              columns={[
-                { name: 'participant', title: 'Participant', kind: 'html', minWidth: '10rem' },
-                { name: 'project', title: 'Project', kind: 'html', minWidth: '12rem' },
-                { name: 'type', title: 'Type', minWidth: '7rem' },
-                { name: 'amount', title: 'Amount', minWidth: '6rem' },
-                { name: 'status', title: 'Status', minWidth: '8rem' },
-                { name: 'updated', title: 'Updated', minWidth: '8rem' },
-                ...(writing ? [{ name: 'edit', title: ' ', kind: 'action' as const, minWidth: '5rem' }] : []),
-              ]}
-              rows={visible.map((item) => ({
-                id: item.id,
-                participant: linkHtml(`/participants/${item.participantId}`, item.participantName, item.participantCode),
-                project: linkHtml(`/projects/${item.projectId}`, item.projectName, item.description),
-                type: item.incentiveType,
-                amount: formatMoney(item.amount),
-                status: item.status,
-                updated: formatDate(item.updatedAt),
-                edit: writing ? 'Edit' : '',
-              }))}
-              onAction={(_column, row) => {
-                const item = visible.find((entry) => entry.id === row.id);
-                if (item) setEditing(item);
-              }}
+              id="records-incentives"
+              columns={columns}
+              rows={rows}
+              searchFields={SEARCH_FIELDS}
+              filterFields={FILTER_FIELDS}
+              searchPlaceholder="Participant, ID, or description"
+              getActions={
+                writing
+                  ? (id) => {
+                      const item = incentives.find((entry) => entry.id === id);
+                      if (!item) return [];
+                      return [{ id: 'edit-incentive', title: 'Edit', ariaLabel: `Edit incentive: ${item.participantName}`, run: () => setEditing(item) }];
+                    }
+                  : undefined
+              }
             />
           </div>
         )}

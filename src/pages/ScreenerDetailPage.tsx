@@ -6,11 +6,12 @@ import { formatDate } from '../domain/format';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
+import { confirmSurveyAction } from '../survey/confirm';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { canDesign, canWrite } from '../ui/access';
-import { ConfirmDialog, PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
 import { RulesDialog } from './ScreenersPage';
 
 export function ScreenerDetailPage({
@@ -29,9 +30,7 @@ export function ScreenerDetailPage({
   const [preview, setPreview] = useState(false);
   const [rules, setRules] = useState(false);
   const [sending, setSending] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState('');
   const designing = canDesign(user.role);
   const writing = canWrite(user.role);
   useDocumentTitle(data?.name ?? 'Screener');
@@ -146,7 +145,25 @@ export function ScreenerDetailPage({
                     >
                       Duplicate
                     </button>
-                    <button type="button" className="btn btn-outline-danger" onClick={() => { setConfirmError(''); setConfirm(true); }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        void confirmSurveyAction(`Delete ${data.name}? Screening records for this screener are removed.`, 'Delete').then((accepted) => {
+                          if (!accepted) return;
+                          setBusy(true);
+                          researchRepository
+                            .deleteScreener(data.id)
+                            .then(() => {
+                              showToast(`${data.name} was deleted.`);
+                              navigate('/screeners');
+                            })
+                            .catch((err) => showToast(errorMessage(err)))
+                            .finally(() => setBusy(false));
+                        });
+                      }}
+                    >
                       Delete
                     </button>
                   </div>
@@ -197,28 +214,6 @@ export function ScreenerDetailPage({
               onComplete={(message) => {
                 showToast(message);
                 reload();
-              }}
-            />
-          ) : null}
-          {confirm ? (
-            <ConfirmDialog
-              title="Delete screener"
-              body={`Delete ${data.name}? Screening records for this screener are removed.`}
-              confirmLabel="Delete"
-              tone="danger"
-              busy={busy}
-              error={confirmError}
-              onClose={() => { if (!busy) setConfirm(false); }}
-              onConfirm={() => {
-                setBusy(true);
-                researchRepository
-                  .deleteScreener(data.id)
-                  .then(() => {
-                    showToast(`${data.name} was deleted.`);
-                    navigate('/screeners');
-                  })
-                  .catch((err) => setConfirmError(errorMessage(err)))
-                  .finally(() => setBusy(false));
               }}
             />
           ) : null}

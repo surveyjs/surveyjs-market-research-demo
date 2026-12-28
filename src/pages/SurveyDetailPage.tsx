@@ -5,12 +5,20 @@ import { formatDate } from '../domain/format';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
+import { confirmSurveyAction } from '../survey/confirm';
+import { RecordColumn, RecordGrid, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { SurveyResponseRecord } from '../types/research';
 import { canDesign } from '../ui/access';
-import { ConfirmDialog, Modal, PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { Modal, PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+
+const RESPONSE_COLUMNS: RecordColumn[] = [
+  { name: 'respondent', title: 'Respondent', minWidth: '10rem' },
+  { name: 'submitted', title: 'Submitted', inputType: 'date', minWidth: '8rem' },
+  { name: 'kind', title: 'Type', minWidth: '6rem' },
+];
 
 export function SurveyDetailPage({
   user,
@@ -28,9 +36,7 @@ export function SurveyDetailPage({
   const [preview, setPreview] = useState(false);
   const [responses, setResponses] = useState<SurveyResponseRecord[] | null>(null);
   const [responseView, setResponseView] = useState<SurveyResponseRecord | null>(null);
-  const [confirm, setConfirm] = useState<'delete' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState('');
   const designing = canDesign(user.role);
   const canAnswer = user.role !== 'readonly';
   useDocumentTitle(data?.name ?? 'Survey');
@@ -139,7 +145,25 @@ export function SurveyDetailPage({
                     >
                       Duplicate
                     </button>
-                    <button type="button" className="btn btn-outline-danger" onClick={() => { setConfirmError(''); setConfirm('delete'); }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        void confirmSurveyAction(`Delete ${data.name}? Responses for this survey are removed.`, 'Delete').then((accepted) => {
+                          if (!accepted) return;
+                          setBusy(true);
+                          researchRepository
+                            .deleteSurvey(data.id)
+                            .then(() => {
+                              showToast(`${data.name} was deleted.`);
+                              navigate('/surveys');
+                            })
+                            .catch((err) => showToast(errorMessage(err)))
+                            .finally(() => setBusy(false));
+                        });
+                      }}
+                    >
                       Delete
                     </button>
                   </div>
@@ -185,19 +209,23 @@ export function SurveyDetailPage({
               {responses.length === 0 ? (
                 <p className="text-secondary mb-0">No responses yet.</p>
               ) : (
-                <ul className="list-group">
-                  {responses.map((item) => (
-                    <li key={item.id} className="list-group-item d-flex justify-content-between align-items-center gap-3">
-                      <span>
-                        {formatDate(item.submittedAt)} · {item.participantName || item.submittedBy || 'Unknown'}
-                        {item.isTestResponse ? <span className="badge text-bg-warning ms-2">Test</span> : null}
-                      </span>
-                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setResponseView(item)}>
-                        View
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <RecordGrid
+                  id="records-survey-responses"
+                  columns={RESPONSE_COLUMNS}
+                  rows={responses.map((item) => ({
+                    id: item.id,
+                    cells: {
+                      respondent: item.participantName || item.submittedBy || 'Unknown',
+                      submitted: recordDate(item.submittedAt),
+                      kind: item.isTestResponse ? 'Test' : 'Response',
+                    },
+                  }))}
+                  getActions={(id) => {
+                    const item = responses.find((entry) => entry.id === id);
+                    if (!item) return [];
+                    return [{ id: 'view-response', title: 'View', ariaLabel: 'View response', run: () => setResponseView(item) }];
+                  }}
+                />
               )}
             </Modal>
           ) : null}
@@ -209,28 +237,6 @@ export function SurveyDetailPage({
               data={responseView.responseData}
               readOnly
               onClose={() => setResponseView(null)}
-            />
-          ) : null}
-          {confirm ? (
-            <ConfirmDialog
-              title="Delete survey"
-              body={`Delete ${data.name}? Responses for this survey are removed.`}
-              confirmLabel="Delete"
-              tone="danger"
-              busy={busy}
-              error={confirmError}
-              onClose={() => { if (!busy) setConfirm(null); }}
-              onConfirm={() => {
-                setBusy(true);
-                researchRepository
-                  .deleteSurvey(data.id)
-                  .then(() => {
-                    showToast(`${data.name} was deleted.`);
-                    navigate('/surveys');
-                  })
-                  .catch((err) => setConfirmError(errorMessage(err)))
-                  .finally(() => setBusy(false));
-              }}
             />
           ) : null}
         </>

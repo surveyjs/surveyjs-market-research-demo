@@ -48,7 +48,7 @@ export function SurveyRenderer({
       mode: readOnly ? 'display' : 'edit',
     });
     next.elementIdPrefix = `${id}-`;
-    next.focusFirstQuestionAutomatic = false;
+    next.autoFocusFirstQuestion = false;
     // Commit text while the field is focused. The default onBlur mode drops a
     // Search click: blur writes the value, the survey re-renders, and the click is lost.
     next.textUpdateMode = 'onTyping';

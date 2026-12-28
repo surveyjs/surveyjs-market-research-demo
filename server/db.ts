@@ -555,7 +555,7 @@ export class ResearchDb {
     study?: string;
     screeningStatus?: string;
   }): ParticipantSummary[] {
-    const surname = (query.surname ?? '').trim();
+    const surname = (query.surname ?? '').trim().replace(/\s+/g, ' ');
     const participantId = (query.participantId ?? '').trim();
     const email = (query.email ?? '').trim();
     const status = (query.status ?? '').trim();
@@ -574,7 +574,11 @@ export class ResearchDb {
           (SELECT COUNT(DISTINCT pa.study_id) FROM participations pa WHERE pa.participant_id = p.id AND pa.study_id IS NOT NULL) AS study_count,
           (SELECT COUNT(*) FROM screener_responses sr WHERE sr.participant_id = p.id) AS screener_count
          FROM participants p
-         WHERE (? = '' OR p.last_name LIKE ? ESCAPE '\\' COLLATE NOCASE OR p.first_name LIKE ? ESCAPE '\\' COLLATE NOCASE OR p.phone LIKE ? ESCAPE '\\' COLLATE NOCASE)
+         WHERE (? = ''
+           OR p.last_name LIKE ? ESCAPE '\\' COLLATE NOCASE
+           OR p.first_name LIKE ? ESCAPE '\\' COLLATE NOCASE
+           OR p.phone LIKE ? ESCAPE '\\' COLLATE NOCASE
+           OR (p.first_name || ' ' || p.last_name) LIKE ? ESCAPE '\\' COLLATE NOCASE)
            AND (? = '' OR p.participant_code LIKE ? ESCAPE '\\' COLLATE NOCASE)
            AND (? = '' OR p.email LIKE ? ESCAPE '\\' COLLATE NOCASE)
            AND (? = '' OR p.status = ?)
@@ -596,6 +600,7 @@ export class ResearchDb {
       )
       .all(
         surname,
+        like(surname),
         like(surname),
         like(surname),
         like(surname),
@@ -1327,6 +1332,7 @@ export class ResearchDb {
       lastName: str(row, 'last_name'),
       fullName: fullName(str(row, 'first_name'), str(row, 'last_name')),
       email: str(row, 'email'),
+      phone: str(row, 'phone'),
       status: str(row, 'status'),
       segment: str(row, 'segment'),
       city: str(row, 'city'),
@@ -1344,7 +1350,6 @@ export class ResearchDb {
       ...this.mapParticipantSummary(row),
       dateOfBirth: str(row, 'date_of_birth'),
       ageBand: ageBand(str(row, 'date_of_birth')),
-      phone: str(row, 'phone'),
       occupation: str(row, 'occupation'),
       preferredDevice: str(row, 'preferred_device'),
       shoppingFrequency: str(row, 'shopping_frequency'),

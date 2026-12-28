@@ -1,19 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Model } from 'survey-core';
-import { PARTICIPANT_STATUSES } from '../domain/constants';
-import { formatDate } from '../domain/format';
+import React, { useMemo, useState } from 'react';
+import { PARTICIPANT_STATUSES, SEGMENTS } from '../domain/constants';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
-import { RecordGrid } from '../survey/RecordGrid';
-import {
-  configureParticipantSearch,
-  EMPTY_PARTICIPANT_SEARCH,
-  PARTICIPANT_SEARCH_FIELDS,
-  ParticipantSearchField,
-  ParticipantSearchValues,
-} from '../survey/searchLayout';
+import { FilterFieldConfig, RecordColumn, RecordGrid, RecordRow, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
-import { SurveyRenderer } from '../survey/SurveyRenderer';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { canDesign, canWrite } from '../ui/access';
@@ -36,21 +26,30 @@ const PREFILL = {
   researchNotes: 'Prefers lunchtime sessions.',
 };
 
-const FILTER_LABELS: Record<ParticipantSearchField, string> = {
-  surname: 'Name',
-  participantId: 'Participant ID',
-  email: 'Email',
-};
+const COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Participant', minWidth: '10rem' },
+  { name: 'participantId', title: 'Participant ID', hidden: true },
+  { name: 'phone', title: 'Phone', hidden: true },
+  { name: 'segment', title: 'Segment', choices: SEGMENTS, hidden: true },
+  { name: 'email', title: 'Email', minWidth: '12rem' },
+  { name: 'status', title: 'Status', choices: PARTICIPANT_STATUSES, minWidth: '8rem' },
+  { name: 'projects', title: 'Projects', inputType: 'number' },
+  { name: 'studies', title: 'Studies', inputType: 'number' },
+  { name: 'screeners', title: 'Screeners', inputType: 'number' },
+  { name: 'added', title: 'Date added', inputType: 'date', minWidth: '8rem' },
+  { name: 'lastStudy', title: 'Last activity', minWidth: '10rem' },
+];
 
-const SORTS = [
-  { id: 'name', label: 'Name' },
-  { id: 'status', label: 'Status' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'studies', label: 'Studies' },
-  { id: 'screeners', label: 'Screeners' },
-  { id: 'added', label: 'Date added' },
-] as const;
-type ParticipantView = 'all' | (typeof PARTICIPANT_STATUSES)[number];
+const SEARCH_FIELDS = ['name', 'participantId', 'email', 'phone', 'lastStudy'];
+
+const FILTER_FIELDS: FilterFieldConfig[] = [
+  { name: 'status' },
+  { name: 'segment' },
+  { name: 'projects', showInQuickFilters: false },
+  { name: 'studies', showInQuickFilters: false },
+  { name: 'screeners', showInQuickFilters: false },
+  { name: 'added', showInQuickFilters: false },
+];
 
 export function ParticipantsPage({
   user,
@@ -62,49 +61,37 @@ export function ParticipantsPage({
   showToast: (message: string) => void;
 }) {
   useDocumentTitle('Participants');
-  const [filter, setFilter] = useState<ParticipantSearchValues>(EMPTY_PARTICIPANT_SEARCH);
-  const [view, setView] = useState<ParticipantView>('all');
-  const [sort, setSort] = useState<(typeof SORTS)[number]['id']>('name');
   const [creating, setCreating] = useState(false);
-  const searchModel = useRef<Model | null>(null);
-  const handlers = useRef({ openCreator, setFilter, designing: canDesign(user.role) });
-  handlers.current = { openCreator, setFilter, designing: canDesign(user.role) };
-  const { data, error, loading, reload } = useAsync(
-    () => researchRepository.participants(filter),
-    PARTICIPANT_SEARCH_FIELDS.map((name) => filter[name]),
-  );
+  const { data, error, loading, reload } = useAsync(() => researchRepository.participants({}), []);
   const writing = canWrite(user.role);
   const designing = canDesign(user.role);
-  const people = data ?? [];
-  const counts = useMemo(() => {
-    return {
-      all: people.length,
-      ...Object.fromEntries(PARTICIPANT_STATUSES.map((status) => [status, people.filter((person) => person.status === status).length])),
-    } as Record<ParticipantView, number>;
-  }, [people]);
-  const rows = useMemo(() => {
-    const matched = people.filter((person) => view === 'all' || person.status === view);
-    const mapped = matched.map((person) => ({
-      id: person.id,
-      name: person.fullName,
-      nameHref: `/participants/${person.id}`,
-      email: person.email,
-      status: person.status,
-      projects: String(person.projectCount),
-      studies: String(person.studyCount),
-      screeners: String(person.screenerCount),
-      added: formatDate(person.createdAt),
-      lastStudy: person.lastStudy || '—',
-    }));
-    return mapped.sort((a, b) => a[sort].localeCompare(b[sort], undefined, { numeric: true, sensitivity: 'base' }));
-  }, [people, view, sort]);
-  const active = PARTICIPANT_SEARCH_FIELDS.filter((name) => filter[name]);
+  const rows = useMemo<RecordRow[]>(
+    () =>
+      (data ?? []).map((person) => ({
+        id: person.id,
+        cells: {
+          name: person.fullName,
+          participantId: person.participantCode,
+          phone: person.phone,
+          segment: person.segment,
+          email: person.email,
+          status: person.status,
+          projects: person.projectCount,
+          studies: person.studyCount,
+          screeners: person.screenerCount,
+          added: recordDate(person.createdAt),
+          lastStudy: person.lastStudy,
+        },
+        links: { name: { href: `/participants/${person.id}` } },
+      })),
+    [data],
+  );
 
   return (
     <>
       <PageHeader
         title="Participants"
-        description="Search the panel by name, participant ID, or email. The name field also matches a phone number."
+        description="Search the panel by name, participant ID, email, phone number, or last activity."
         actions={
           writing ? (
             <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
@@ -113,78 +100,20 @@ export function ParticipantsPage({
           ) : null
         }
       />
-      <section className="card app-card mb-3">
-        <SurveyRenderer
-          id="participant-search"
-          schema={formRepository.getForm('participant-search')}
-          showNavigation={false}
-          onModel={(model) => {
-            searchModel.current = model;
-          }}
-          configure={(model) => {
-            configureParticipantSearch(model, {
-              canCustomize: handlers.current.designing,
-              onCustomize: () => handlers.current.openCreator({ kind: 'form', formId: 'participant-search' }),
-              onChange: (record) => handlers.current.setFilter(record),
-            });
-          }}
-        />
-      </section>
-      {active.length > 0 ? (
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Active filters">
-          {active.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => searchModel.current?.clearValue(name)}
-            >
-              {FILTER_LABELS[name]}: {filter[name]} ×
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <div className="nav nav-pills project-status-nav flex-wrap gap-2 mb-3" role="tablist" aria-label="Participant status">
-        {([{ id: 'all' as const, label: 'All' }, ...PARTICIPANT_STATUSES.map((status) => ({ id: status, label: status }))]).map((item) => (
-          <button key={item.id} type="button" className={`nav-link ${view === item.id ? 'active' : ''}`} aria-selected={view === item.id} onClick={() => setView(item.id)}>
-            {item.label}
-            <span className="badge rounded-pill ms-2 text-bg-light">{counts[item.id] ?? 0}</span>
-          </button>
-        ))}
-      </div>
       <PageState loading={loading} error={error}>
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-          <p className="mb-0 text-secondary">
-            {data?.length ?? 0} {data?.length === 1 ? 'participant' : 'participants'}
-          </p>
-          <label className="d-flex align-items-center gap-2 small mb-0">
-            Sort
-            <select className="form-select form-select-sm" value={sort} onChange={(event) => setSort(event.target.value as (typeof SORTS)[number]['id'])}>
-              {SORTS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         {rows.length === 0 ? (
-          <EmptyState>No participants match this search.</EmptyState>
+          <EmptyState>No participants yet.</EmptyState>
         ) : (
           <div className="card app-card">
             <RecordGrid
+              id="records-participants"
               pageSize={10}
-              columns={[
-                { name: 'name', title: 'Participant', kind: 'link', minWidth: '10rem' },
-                { name: 'email', title: 'Email', minWidth: '12rem' },
-                { name: 'status', title: 'Status', minWidth: '8rem' },
-                { name: 'projects', title: 'Projects', minWidth: '6rem' },
-                { name: 'studies', title: 'Studies', minWidth: '6rem' },
-                { name: 'screeners', title: 'Screeners', minWidth: '6rem' },
-                { name: 'added', title: 'Date added', minWidth: '8rem' },
-                { name: 'lastStudy', title: 'Last activity', minWidth: '10rem' },
-              ]}
+              columns={COLUMNS}
               rows={rows}
+              sortBy="name"
+              searchFields={SEARCH_FIELDS}
+              filterFields={FILTER_FIELDS}
+              searchPlaceholder="Name, ID, email, phone, or last activity"
             />
           </div>
         )}

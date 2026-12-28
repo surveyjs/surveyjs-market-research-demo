@@ -1,17 +1,56 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SendScreenerDialog } from '../components/screeners/SendScreenerDialog';
-import { PROJECT_STATUSES } from '../domain/constants';
-import { fieldworkLabel, formatDate, recruitmentLabel } from '../domain/format';
+import { PARTICIPANT_STATUSES, PARTICIPATION_METHODS, PARTICIPATION_STATUSES, PROJECT_STATUSES } from '../domain/constants';
+import { fieldworkLabel, recruitmentLabel } from '../domain/format';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
-import { RecordGrid } from '../survey/RecordGrid';
+import { confirmSurveyAction } from '../survey/confirm';
+import { FilterFieldConfig, RecordColumn, RecordGrid, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { canDesign, canWrite } from '../ui/access';
-import { ConfirmDialog, PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+
+const PARTICIPANT_COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Name', minWidth: '10rem' },
+  { name: 'code', title: 'ID', minWidth: '7rem' },
+  { name: 'city', title: 'City', minWidth: '7rem' },
+  { name: 'status', title: 'Status', choices: PARTICIPANT_STATUSES, minWidth: '8rem' },
+];
+const PARTICIPANT_SEARCH = ['name', 'code', 'city'];
+const PARTICIPANT_FILTERS: FilterFieldConfig[] = [{ name: 'status' }];
+
+const PARTICIPATION_COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Participant', minWidth: '10rem' },
+  { name: 'date', title: 'Date', inputType: 'date', minWidth: '7rem' },
+  { name: 'method', title: 'Method', choices: PARTICIPATION_METHODS, minWidth: '8rem' },
+  { name: 'status', title: 'Status', choices: PARTICIPATION_STATUSES, minWidth: '8rem' },
+];
+const PARTICIPATION_SEARCH = ['name'];
+const PARTICIPATION_FILTERS: FilterFieldConfig[] = [
+  { name: 'status' },
+  { name: 'method' },
+  { name: 'date', showInQuickFilters: false },
+];
+
+const SURVEY_COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Survey', minWidth: '12rem' },
+  { name: 'status', title: 'Status', minWidth: '8rem' },
+];
+
+const STUDY_COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Study', minWidth: '12rem' },
+  { name: 'method', title: 'Method', minWidth: '8rem' },
+];
+
+const SCREENER_COLUMNS: RecordColumn[] = [
+  { name: 'name', title: 'Screener', minWidth: '12rem' },
+  { name: 'responses', title: 'Responses', inputType: 'number' },
+  { name: 'status', title: 'Status', minWidth: '8rem' },
+];
 
 export function ProjectDetailPage({
   user,
@@ -26,8 +65,6 @@ export function ProjectDetailPage({
   const navigate = useNavigate();
   const { data, error, loading, reload } = useAsync(() => researchRepository.project(projectId), [projectId]);
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState<'archive' | 'restore' | 'delete' | null>(null);
-  const [confirmError, setConfirmError] = useState('');
   const [busy, setBusy] = useState(false);
   const [survey, setSurvey] = useState(false);
   const [screener, setScreener] = useState(false);
@@ -47,6 +84,39 @@ export function ProjectDetailPage({
         reload();
       })
       .catch((err) => showToast(errorMessage(err)));
+  };
+
+  const confirmLifecycle = (action: 'archive' | 'restore' | 'delete') => {
+    if (!project) return;
+    const message =
+      action === 'delete'
+        ? `Delete ${project.name}? The project record is removed. Linked surveys and screeners stay in the library.`
+        : action === 'archive'
+          ? `Archive ${project.name}? It leaves the active list. Restore brings it back with the ${project.status} status.`
+          : `Restore ${project.name}? It returns to the ${project.status} list.`;
+    const applyTitle = action === 'delete' ? 'Delete' : action === 'archive' ? 'Archive' : 'Restore';
+    void confirmSurveyAction(message, applyTitle).then((accepted) => {
+      if (!accepted) return;
+      setBusy(true);
+      const request =
+        action === 'delete'
+          ? researchRepository.deleteProject(project.id)
+          : action === 'archive'
+            ? researchRepository.archiveProject(project.id)
+            : researchRepository.restoreProject(project.id);
+      request
+        .then(() => {
+          if (action === 'delete') {
+            showToast(`${project.name} was deleted.`);
+            navigate('/projects');
+            return;
+          }
+          showToast(action === 'archive' ? `${project.name} was archived.` : `${project.name} was restored.`);
+          reload();
+        })
+        .catch((err) => showToast(errorMessage(err)))
+        .finally(() => setBusy(false));
+    });
   };
 
   return (
@@ -95,18 +165,9 @@ export function ProjectDetailPage({
                         .catch((err) => showToast(errorMessage(err)))
                         .finally(() => setBusy(false));
                     }}
-                    onArchive={() => {
-                      setConfirmError('');
-                      setConfirm('archive');
-                    }}
-                    onRestore={() => {
-                      setConfirmError('');
-                      setConfirm('restore');
-                    }}
-                    onDelete={() => {
-                      setConfirmError('');
-                      setConfirm('delete');
-                    }}
+                    onArchive={() => confirmLifecycle('archive')}
+                    onRestore={() => confirmLifecycle('restore')}
+                    onDelete={() => confirmLifecycle('delete')}
                   />
                 </>
               ) : null
@@ -193,23 +254,32 @@ export function ProjectDetailPage({
                       </button>
                     ) : null}
                   </div>
-                  {data.surveys.length === 0 ? <p className="text-secondary mb-0">No surveys linked to this project.</p> : null}
-                  <ul className="list-group">
-                    {data.surveys.map((item) => (
-                      <li key={item.id} className="list-group-item d-flex justify-content-between">
-                        <span>{item.name}</span>
-                        <StatusBadge value={item.status} />
-                      </li>
-                    ))}
-                  </ul>
+                  {data.surveys.length === 0 ? (
+                    <p className="text-secondary mb-0">No surveys linked to this project.</p>
+                  ) : (
+                    <RecordGrid
+                      id="records-project-surveys"
+                      columns={SURVEY_COLUMNS}
+                      rows={data.surveys.map((item) => ({
+                        id: item.id,
+                        cells: { name: item.name, status: item.status },
+                        links: { name: { href: `/surveys/${item.id}` } },
+                      }))}
+                    />
+                  )}
                   <h3 className="h6 mt-3">Studies</h3>
-                  <ul className="mb-0">
-                    {data.studies.map((study) => (
-                      <li key={study.id}>
-                        {study.name} · {study.method}
-                      </li>
-                    ))}
-                  </ul>
+                  {data.studies.length === 0 ? (
+                    <p className="text-secondary mb-0">No studies linked to this project.</p>
+                  ) : (
+                    <RecordGrid
+                      id="records-project-studies"
+                      columns={STUDY_COLUMNS}
+                      rows={data.studies.map((study) => ({
+                        id: study.id,
+                        cells: { name: study.name, method: study.method },
+                      }))}
+                    />
+                  )}
                 </div>
               </section>
             </div>
@@ -233,18 +303,19 @@ export function ProjectDetailPage({
                       ) : null}
                     </div>
                   </div>
-                  {data.screeners.length === 0 ? <p className="text-secondary mb-0">No screeners linked to this project.</p> : null}
-                  <ul className="list-group">
-                    {data.screeners.map((item) => (
-                      <li key={item.id} className="list-group-item d-flex justify-content-between">
-                        <span>
-                          {item.name}
-                          <span className="small text-secondary d-block">{item.responseCount} responses</span>
-                        </span>
-                        <StatusBadge value={item.status} />
-                      </li>
-                    ))}
-                  </ul>
+                  {data.screeners.length === 0 ? (
+                    <p className="text-secondary mb-0">No screeners linked to this project.</p>
+                  ) : (
+                    <RecordGrid
+                      id="records-project-screeners"
+                      columns={SCREENER_COLUMNS}
+                      rows={data.screeners.map((item) => ({
+                        id: item.id,
+                        cells: { name: item.name, responses: item.responseCount, status: item.status },
+                        links: { name: { href: `/screeners/${item.id}` } },
+                      }))}
+                    />
+                  )}
                 </div>
               </section>
             </div>
@@ -265,19 +336,20 @@ export function ProjectDetailPage({
                     <p className="text-secondary">No participants are assigned yet.</p>
                   ) : (
                     <RecordGrid
-                      columns={[
-                        { name: 'name', title: 'Name', kind: 'link', minWidth: '10rem' },
-                        { name: 'code', title: 'ID', minWidth: '7rem' },
-                        { name: 'city', title: 'City', minWidth: '7rem' },
-                        { name: 'status', title: 'Status', minWidth: '8rem' },
-                      ]}
+                      id="records-project-participants"
+                      columns={PARTICIPANT_COLUMNS}
+                      searchFields={PARTICIPANT_SEARCH}
+                      filterFields={PARTICIPANT_FILTERS}
+                      searchPlaceholder="Name, ID, or city"
                       rows={data.participants.map((person) => ({
                         id: person.id,
-                        name: person.fullName,
-                        nameHref: `/participants/${person.id}`,
-                        code: person.participantCode,
-                        city: person.city || '—',
-                        status: person.status,
+                        cells: {
+                          name: person.fullName,
+                          code: person.participantCode,
+                          city: person.city,
+                          status: person.status,
+                        },
+                        links: { name: { href: `/participants/${person.id}` } },
                       }))}
                     />
                   )}
@@ -286,68 +358,26 @@ export function ProjectDetailPage({
                     <p className="text-secondary mb-0">No participation records yet.</p>
                   ) : (
                     <RecordGrid
-                      columns={[
-                        { name: 'name', title: 'Participant', kind: 'link', minWidth: '10rem' },
-                        { name: 'date', title: 'Date', minWidth: '7rem' },
-                        { name: 'method', title: 'Method', minWidth: '8rem' },
-                        { name: 'status', title: 'Status', minWidth: '8rem' },
-                      ]}
+                      id="records-project-participation"
+                      columns={PARTICIPATION_COLUMNS}
+                      searchFields={PARTICIPATION_SEARCH}
+                      filterFields={PARTICIPATION_FILTERS}
+                      searchPlaceholder="Participant"
                       rows={data.participations.map((item) => ({
                         id: item.id,
-                        name: item.participantName,
-                        nameHref: `/participants/${item.participantId}`,
-                        date: formatDate(item.participationDate),
-                        method: item.method,
-                        status: item.status,
+                        cells: {
+                          name: item.participantName,
+                          date: recordDate(item.participationDate),
+                          method: item.method,
+                          status: item.status,
+                        },
+                        links: { name: { href: `/participants/${item.participantId}` } },
                       }))}
                     />
                   )}
                 </div>
               </section>
             </div>
-          ) : null}
-          {confirm ? (
-            <ConfirmDialog
-              title={confirm === 'delete' ? 'Delete project' : confirm === 'archive' ? 'Archive project' : 'Restore project'}
-              body={
-                confirm === 'delete'
-                  ? `Delete ${project.name}? The project record is removed. Linked surveys and screeners stay in the library.`
-                  : confirm === 'archive'
-                    ? `Archive ${project.name}? It leaves the active list. Restore brings it back with the ${project.status} status.`
-                    : `Restore ${project.name}? It returns to the ${project.status} list.`
-              }
-              confirmLabel={confirm === 'delete' ? 'Delete' : confirm === 'archive' ? 'Archive' : 'Restore'}
-              tone={confirm === 'delete' ? 'danger' : 'primary'}
-              busy={busy}
-              error={confirmError}
-              onClose={() => {
-                if (!busy) setConfirm(null);
-              }}
-              onConfirm={() => {
-                const action = confirm;
-                setBusy(true);
-                setConfirmError('');
-                const request =
-                  action === 'delete'
-                    ? researchRepository.deleteProject(project.id)
-                    : action === 'archive'
-                      ? researchRepository.archiveProject(project.id)
-                      : researchRepository.restoreProject(project.id);
-                request
-                  .then(() => {
-                    setConfirm(null);
-                    if (action === 'delete') {
-                      showToast(`${project.name} was deleted.`);
-                      navigate('/projects');
-                      return;
-                    }
-                    showToast(action === 'archive' ? `${project.name} was archived.` : `${project.name} was restored.`);
-                    reload();
-                  })
-                  .catch((err) => setConfirmError(errorMessage(err)))
-                  .finally(() => setBusy(false));
-              }}
-            />
           ) : null}
           {editing ? (
             <SurveyDialog

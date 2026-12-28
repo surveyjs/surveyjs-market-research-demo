@@ -1,18 +1,51 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SendScreenerDialog } from '../components/screeners/SendScreenerDialog';
-import { PARTICIPANT_STATUSES } from '../domain/constants';
+import { PARTICIPANT_STATUSES, PARTICIPATION_METHODS, PARTICIPATION_STATUSES, QUALIFICATION_STATUSES } from '../domain/constants';
 import { formatDate, formatDateTime, formatMoney } from '../domain/format';
 import { errorMessage } from '../repositories/api';
 import { formRepository } from '../repositories/formRepository';
 import { researchRepository } from '../repositories/researchRepository';
-import { RecordGrid } from '../survey/RecordGrid';
+import { confirmSurveyAction } from '../survey/confirm';
+import { FilterFieldConfig, RecordColumn, RecordGrid, recordDate } from '../survey/RecordGrid';
 import { SurveyDialog } from '../survey/SurveyDialog';
 import { CreatorState } from '../types/creator';
 import { AuthUser } from '../types/auth';
 import { ScreeningRecord } from '../types/research';
 import { canDesign, canWrite } from '../ui/access';
-import { escapeHtml, linkHtml, PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+import { PageHeader, PageState, StatusBadge, useAsync, useDocumentTitle } from '../ui/components';
+
+const PARTICIPATION_COLUMNS: RecordColumn[] = [
+  { name: 'study', title: 'Study', minWidth: '10rem' },
+  { name: 'date', title: 'Date', inputType: 'date', minWidth: '7rem' },
+  { name: 'method', title: 'Method', choices: PARTICIPATION_METHODS, minWidth: '8rem' },
+  { name: 'incentive', title: 'Incentive', minWidth: '10rem' },
+  { name: 'status', title: 'Status', choices: PARTICIPATION_STATUSES, minWidth: '8rem' },
+];
+const PARTICIPATION_SEARCH = ['study', 'incentive'];
+const PARTICIPATION_FILTERS: FilterFieldConfig[] = [
+  { name: 'status' },
+  { name: 'method' },
+  { name: 'date', showInQuickFilters: false },
+];
+
+const SCREENING_COLUMNS: RecordColumn[] = [
+  { name: 'screener', title: 'Screener', minWidth: '10rem' },
+  { name: 'submitted', title: 'Submitted', inputType: 'date', minWidth: '8rem' },
+  { name: 'result', title: 'Result', choices: QUALIFICATION_STATUSES, minWidth: '9rem' },
+  { name: 'reason', title: 'Reason', minWidth: '12rem' },
+];
+const SCREENING_SEARCH = ['screener', 'reason'];
+const SCREENING_FILTERS: FilterFieldConfig[] = [
+  { name: 'result' },
+  { name: 'submitted', showInQuickFilters: false },
+];
+
+const NOTE_COLUMNS: RecordColumn[] = [
+  { name: 'note', title: 'Note', minWidth: '16rem' },
+  { name: 'author', title: 'Author', minWidth: '8rem' },
+  { name: 'created', title: 'Created', minWidth: '9rem', format: (value) => formatDateTime(String(value ?? '')) },
+];
 
 export function ParticipantProfilePage({
   user,
@@ -180,23 +213,26 @@ export function ParticipantProfilePage({
                     <p className="text-secondary mb-0">No participation records yet.</p>
                   ) : (
                     <RecordGrid
-                      columns={[
-                        { name: 'study', title: 'Study', kind: 'html', minWidth: '10rem' },
-                        { name: 'date', title: 'Date', minWidth: '7rem' },
-                        { name: 'method', title: 'Method', minWidth: '8rem' },
-                        { name: 'incentive', title: 'Incentive', kind: 'html', minWidth: '10rem' },
-                        { name: 'status', title: 'Status', minWidth: '8rem' },
-                      ]}
+                      id="records-profile-participation"
+                      columns={PARTICIPATION_COLUMNS}
+                      searchFields={PARTICIPATION_SEARCH}
+                      filterFields={PARTICIPATION_FILTERS}
+                      searchPlaceholder="Study or incentive"
                       rows={data.participations.map((item) => ({
                         id: item.id,
-                        study: linkHtml(`/projects/${item.projectId}`, item.studyName, item.notes || undefined),
-                        date: formatDate(item.participationDate),
-                        method: item.method,
-                        incentive:
-                          item.incentiveAmount != null
-                            ? `${escapeHtml(item.incentiveDescription || '—')}<div class="small text-secondary">${escapeHtml(`${formatMoney(item.incentiveAmount)} · ${item.incentiveStatus ?? ''}`)}</div>`
-                            : escapeHtml(item.incentiveDescription || '—'),
-                        status: item.status,
+                        cells: {
+                          study: item.studyName,
+                          date: recordDate(item.participationDate),
+                          method: item.method,
+                          incentive: item.incentiveDescription,
+                          status: item.status,
+                        },
+                        links: {
+                          study: { href: `/projects/${item.projectId}`, detail: item.notes || undefined },
+                          ...(item.incentiveAmount != null
+                            ? { incentive: { detail: `${formatMoney(item.incentiveAmount)} · ${item.incentiveStatus ?? ''}` } }
+                            : {}),
+                        },
                       }))}
                     />
                   )}
@@ -213,24 +249,24 @@ export function ParticipantProfilePage({
                     <p className="text-secondary mb-0">No screener submissions yet.</p>
                   ) : (
                     <RecordGrid
-                      columns={[
-                        { name: 'screener', title: 'Screener', minWidth: '10rem' },
-                        { name: 'submitted', title: 'Submitted', minWidth: '8rem' },
-                        { name: 'result', title: 'Result', minWidth: '9rem' },
-                        { name: 'reason', title: 'Reason', minWidth: '12rem' },
-                        { name: 'view', title: ' ', kind: 'action', actionVariant: 'secondary', minWidth: '9rem' },
-                      ]}
+                      id="records-profile-screening"
+                      columns={SCREENING_COLUMNS}
+                      searchFields={SCREENING_SEARCH}
+                      filterFields={SCREENING_FILTERS}
+                      searchPlaceholder="Screener or reason"
                       rows={data.screening.map((item) => ({
                         id: item.id,
-                        screener: item.screenerName,
-                        submitted: formatDate(item.submittedAt),
-                        result: item.qualificationStatus,
-                        reason: item.reason || '—',
-                        view: 'View responses',
+                        cells: {
+                          screener: item.screenerName,
+                          submitted: recordDate(item.submittedAt),
+                          result: item.qualificationStatus,
+                          reason: item.reason,
+                        },
                       }))}
-                      onAction={(_column, row) => {
-                        const item = data.screening.find((entry) => entry.id === row.id);
-                        if (item) setView(item);
+                      getActions={(id) => {
+                        const item = data.screening.find((entry) => entry.id === id);
+                        if (!item) return [];
+                        return [{ id: 'view-responses', title: 'View responses', ariaLabel: `View responses: ${item.screenerName}`, run: () => setView(item) }];
                       }}
                     />
                   )}
@@ -254,35 +290,34 @@ export function ParticipantProfilePage({
                   {data.notes.length === 0 ? (
                     <p className="text-secondary mb-0">No notes yet.</p>
                   ) : (
-                    <ul className="list-group">
-                      {data.notes.map((item) => (
-                        <li key={item.id} className="list-group-item">
-                          <div className="d-flex justify-content-between gap-3">
-                            <div>
-                              <div>{item.note}</div>
-                              <div className="small text-secondary">
-                                {item.authorName} · {formatDateTime(item.createdAt)}
-                              </div>
-                            </div>
-                            {writing ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={() => {
-                                  if (!window.confirm('Delete this note?')) return;
-                                  researchRepository.deleteNote(item.id).then(() => {
-                                    showToast('Note deleted.');
-                                    reload();
+                    <RecordGrid
+                      id="records-profile-notes"
+                      columns={NOTE_COLUMNS}
+                      rows={data.notes.map((item) => ({
+                        id: item.id,
+                        cells: { note: item.note, author: item.authorName, created: item.createdAt },
+                      }))}
+                      getActions={
+                        writing
+                          ? (id) => [
+                              {
+                                id: 'delete-note',
+                                title: 'Delete',
+                                ariaLabel: 'Delete note',
+                                run: () => {
+                                  void confirmSurveyAction('Delete this note?', 'Delete').then((accepted) => {
+                                    if (!accepted) return;
+                                    researchRepository.deleteNote(id).then(() => {
+                                      showToast('Note deleted.');
+                                      reload();
+                                    });
                                   });
-                                }}
-                              >
-                                Delete
-                              </button>
-                            ) : null}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
+                                },
+                              },
+                            ]
+                          : undefined
+                      }
+                    />
                   )}
                 </div>
               </section>

@@ -1,6 +1,5 @@
 export type FormId =
   | 'login'
-  | 'participant-search'
   | 'participant'
   | 'participation'
   | 'project'

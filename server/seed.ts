@@ -283,11 +283,62 @@ export function seedDatabase(db: Sql): void {
     );
   }
 
-  run(
-    `INSERT INTO survey_responses (id, survey_id, participant_id, project_id, response_json, is_test, submitted_by, submitted_at)
-     VALUES ('resp-shopping-1', 'survey-shopping', 'part-emma', 'proj-holiday', ?, 0, 'user-maya', '2026-01-11T12:00:00.000Z')`,
-    JSON.stringify({ shoppingFrequency: 'Weekly', primaryChannel: 'Online', holidayBudget: 240, categories: ['Gifts', 'Food'], premiumDrivers: 'Free delivery and a clear returns policy.' }),
-  );
+  const shoppingResponses: Array<[string, string, Record<string, unknown>, string]> = [
+    ['resp-shopping-1', 'part-emma', { shoppingFrequency: 'Weekly', primaryChannel: 'Online', holidayBudget: 240, categories: ['Gifts', 'Food'], premiumDrivers: 'Free delivery and a clear returns policy.' }, '2026-01-11T12:00:00.000Z'],
+    ['resp-shopping-2', 'gen-p-0', { shoppingFrequency: 'Monthly', primaryChannel: 'In-store', holidayBudget: 120, categories: ['Food', 'Clothing'], otherDrivers: 'Store location and opening hours.' }, '2026-01-12T09:15:00.000Z'],
+    ['resp-shopping-3', 'gen-p-1', { shoppingFrequency: 'Weekly', primaryChannel: 'Both equally', holidayBudget: 310, categories: ['Gifts', 'Electronics', 'Clothing'], premiumDrivers: 'Next-day delivery and gift wrap.' }, '2026-01-13T16:40:00.000Z'],
+    ['resp-shopping-4', 'gen-p-2', { shoppingFrequency: 'Occasionally', primaryChannel: 'Online', holidayBudget: 80, categories: ['Gifts'], otherDrivers: 'A simple checkout.' }, '2026-01-14T11:05:00.000Z'],
+    ['resp-shopping-5', 'gen-p-3', { shoppingFrequency: 'Weekly', primaryChannel: 'Online', holidayBudget: 450, categories: ['Electronics', 'Gifts', 'Food'], premiumDrivers: 'Reliable stock and a loyalty discount.' }, '2026-01-15T18:20:00.000Z'],
+    ['resp-shopping-6', 'gen-p-4', { shoppingFrequency: 'Rarely', primaryChannel: 'In-store', holidayBudget: 60, categories: ['Food'], otherDrivers: 'Price is the main factor.' }, '2026-01-16T08:30:00.000Z'],
+    ['resp-shopping-7', 'gen-p-5', { shoppingFrequency: 'Weekly', primaryChannel: 'Both equally', holidayBudget: 200, categories: ['Clothing', 'Travel'], premiumDrivers: 'Easy returns.' }, '2026-01-17T13:55:00.000Z'],
+    ['resp-shopping-8', 'gen-p-6', { shoppingFrequency: 'Monthly', primaryChannel: 'Online', holidayBudget: 175, categories: ['Gifts', 'Travel'], otherDrivers: 'Product reviews.' }, '2026-01-18T10:10:00.000Z'],
+  ];
+  for (const [id, participantId, answers, submittedAt] of shoppingResponses) {
+    run(
+      `INSERT INTO survey_responses (id, survey_id, participant_id, project_id, response_json, is_test, submitted_by, submitted_at)
+       VALUES (?, 'survey-shopping', ?, 'proj-holiday', ?, 0, 'user-maya', ?)`,
+      id,
+      participantId,
+      JSON.stringify(answers),
+      submittedAt,
+    );
+  }
+
+  const brandResponses: Array<[string, string, Record<string, unknown>, string]> = [
+    ['resp-brand-1', 'gen-p-8', { awareness: 'Yes', nps: 9, perception: 'A familiar brand with clear packaging.' }, '2026-02-02T09:00:00.000Z'],
+    ['resp-brand-2', 'gen-p-9', { awareness: 'Yes', nps: 7, perception: 'Good quality, a bit expensive.' }, '2026-02-03T11:20:00.000Z'],
+    ['resp-brand-3', 'gen-p-10', { awareness: 'No', nps: 5, perception: 'I do not recognise the name yet.' }, '2026-02-04T15:45:00.000Z'],
+    ['resp-brand-4', 'gen-p-11', { awareness: 'Yes', nps: 8, perception: 'Trustworthy and easy to find in store.' }, '2026-02-05T12:10:00.000Z'],
+    ['resp-brand-5', 'gen-p-12', { awareness: 'Yes', nps: 6, perception: 'The advertising is louder than the product.' }, '2026-02-06T17:30:00.000Z'],
+    ['resp-brand-6', 'part-james', { awareness: 'Yes', nps: 10, perception: 'The brand I recommend to friends.' }, '2026-02-07T08:50:00.000Z'],
+  ];
+  for (const [id, participantId, answers, submittedAt] of brandResponses) {
+    run(
+      `INSERT INTO survey_responses (id, survey_id, participant_id, project_id, response_json, is_test, submitted_by, submitted_at)
+       VALUES (?, 'survey-brand', ?, 'proj-brand', ?, 0, 'user-maya', ?)`,
+      id,
+      participantId,
+      JSON.stringify(answers),
+      submittedAt,
+    );
+  }
+
+  const feedbackResponses: Array<[string, string, Record<string, unknown>, string]> = [
+    ['resp-feedback-1', 'part-emma', { satisfaction: 5, recommendAgain: 'Yes', againDetail: 'The interview was short and the incentive arrived on time.' }, '2026-02-20T14:00:00.000Z'],
+    ['resp-feedback-2', 'gen-p-14', { satisfaction: 4, recommendAgain: 'Yes', againDetail: 'Clear instructions. The session started a few minutes late.' }, '2026-02-21T10:25:00.000Z'],
+    ['resp-feedback-3', 'gen-p-15', { satisfaction: 3, recommendAgain: 'No' }, '2026-02-22T16:05:00.000Z'],
+    ['resp-feedback-4', 'gen-p-16', { satisfaction: 5, recommendAgain: 'Yes', againDetail: 'I would join a follow-up study.' }, '2026-02-23T09:40:00.000Z'],
+  ];
+  for (const [id, participantId, answers, submittedAt] of feedbackResponses) {
+    run(
+      `INSERT INTO survey_responses (id, survey_id, participant_id, project_id, response_json, is_test, submitted_by, submitted_at)
+       VALUES (?, 'survey-feedback', ?, 'proj-holiday', ?, 0, 'user-maya', ?)`,
+      id,
+      participantId,
+      JSON.stringify(answers),
+      submittedAt,
+    );
+  }
 
   for (const form of FORM_DEFINITIONS) {
     run(
